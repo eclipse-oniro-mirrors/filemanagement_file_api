@@ -337,6 +337,59 @@ napi_status napi_get_and_clear_last_exception(napi_env env, napi_value *result)
     return realFunc == nullptr ? napi_generic_failure : realFunc(env, result);
 }
 
+napi_status napi_create_promise(napi_env env, napi_deferred *deferred, napi_value *result)
+{
+    if (LibnMock::IsMockable()) {
+        return LibnMock::GetMock()->napi_create_promise(env, deferred, result);
+    }
+    static napi_status (*realFunc)(napi_env, napi_deferred *, napi_value *) = []() {
+        auto func = reinterpret_cast<napi_status (*)(napi_env, napi_deferred *, napi_value *)>(
+            dlsym(RTLD_NEXT, "napi_create_promise"));
+        if (func == nullptr) {
+            GTEST_LOG_(ERROR) << "Failed to resolve real napi_create_promise: " << dlerror();
+        }
+        return func;
+    }();
+    return realFunc == nullptr ? napi_generic_failure : realFunc(env, deferred, result);
+}
+
+// CC-OFFNXT(G.FUN.01-CPP) Parameters are defined by the N-API ABI and cannot be changed.
+napi_status napi_create_async_work(napi_env env, napi_value async_resource, napi_value async_resource_name,
+    napi_async_execute_callback execute, napi_async_complete_callback complete, void *data, napi_async_work *result)
+{
+    if (LibnMock::IsMockable()) {
+        return LibnMock::GetMock()->napi_create_async_work(
+            env, async_resource, async_resource_name, execute, complete, data, result);
+    }
+    static napi_status (*realFunc)(napi_env, napi_value, napi_value, napi_async_execute_callback,
+        napi_async_complete_callback, void *, napi_async_work *) = []() {
+        auto func = reinterpret_cast<napi_status (*)(napi_env, napi_value, napi_value, napi_async_execute_callback,
+            napi_async_complete_callback, void *, napi_async_work *)>(dlsym(RTLD_NEXT, "napi_create_async_work"));
+        if (func == nullptr) {
+            GTEST_LOG_(ERROR) << "Failed to resolve real napi_create_async_work: " << dlerror();
+        }
+        return func;
+    }();
+    return realFunc == nullptr ? napi_generic_failure
+                               : realFunc(env, async_resource, async_resource_name, execute, complete, data, result);
+}
+
+napi_status napi_queue_async_work(napi_env env, napi_async_work work)
+{
+    if (LibnMock::IsMockable()) {
+        return LibnMock::GetMock()->napi_queue_async_work(env, work);
+    }
+    static napi_status (*realFunc)(napi_env, napi_async_work) = []() {
+        auto func = reinterpret_cast<napi_status (*)(napi_env, napi_async_work)>(
+            dlsym(RTLD_NEXT, "napi_queue_async_work"));
+        if (func == nullptr) {
+            GTEST_LOG_(ERROR) << "Failed to resolve real napi_queue_async_work: " << dlerror();
+        }
+        return func;
+    }();
+    return realFunc == nullptr ? napi_generic_failure : realFunc(env, work);
+}
+
 } // extern "C"
 
 bool NFuncArg::InitArgs(std::function<bool()> argcChecker)

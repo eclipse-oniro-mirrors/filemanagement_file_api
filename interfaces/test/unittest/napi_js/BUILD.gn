@@ -106,6 +106,7 @@ ohos_unittest("napi_file_fs_mock_test") {
     "${file_api_path}/interfaces/test/unittest/common_mock/inotify_mock.cpp",
     "${file_api_path}/interfaces/test/unittest/common_mock/mmap_mock.cpp",
     "${file_api_path}/interfaces/test/unittest/common_mock/poll_mock.cpp",
+    "${file_api_path}/interfaces/test/unittest/common_mock/securec_mock.cpp",
     "${file_api_path}/interfaces/test/unittest/common_mock/stdio_mock.cpp",
     "${file_api_path}/interfaces/test/unittest/common_mock/sys_file_mock.cpp",
     "${file_api_path}/interfaces/test/unittest/common_mock/sys_xattr_mock.cpp",

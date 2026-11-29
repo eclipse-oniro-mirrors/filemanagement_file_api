@@ -15,12 +15,15 @@
 
 #include "stat_n_exporter.h"
 
+#include <fcntl.h>
 #include <gtest/gtest.h>
+#include <securec.h>
 #include <sys/prctl.h>
 
+#include "fd_guard.h"
 #include "libn_mock.h"
-#include "securec.h"
 #include "stat_entity.h"
+#include "sys_xattr_mock.h"
 #include "uv.h"
 
 namespace OHOS::FileManagement::ModuleFileIO::Test {
@@ -41,10 +44,12 @@ void StatNExporter::SetUpTestSuite()
     GTEST_LOG_(INFO) << "SetUpTestSuite";
     prctl(PR_SET_NAME, "FileMockTest");
     LibnMock::EnableMock();
+    SysXattrMock::EnableMock();
 }
 
 void StatNExporter::TearDownTestSuite()
 {
+    SysXattrMock::DisableMock();
     LibnMock::DisableMock();
     GTEST_LOG_(INFO) << "TearDownTestSuite";
 }
@@ -581,5 +586,135 @@ HWTEST_F(StatNExporter, StatNExporter_Blocks_003, testing::ext::TestSize.Level1)
     ASSERT_EQ(result, nullptr);
 
     GTEST_LOG_(INFO) << "StatNExporter-end StatNExporter_Blocks_003";
+}
+
+/**
+ * @tc.name: StatNExporter_Location_001
+ * @tc.desc: Test function of StatNExporter::GetLocation interface for SUCCESS when fileInfo is null.
+ * @tc.size: SMALL
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ */
+HWTEST_F(StatNExporter, StatNExporter_Location_001, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StatNExporter-begin StatNExporter_Location_001";
+
+    napi_env env = reinterpret_cast<napi_env>(0x1000);
+    napi_callback_info info = reinterpret_cast<napi_callback_info>(0x1000);
+    napi_value val = reinterpret_cast<napi_value>(0x2000);
+    StatEntity entity;
+    entity.fileInfo_ = nullptr;
+    auto libnMock = LibnMock::GetMock();
+    auto xattrMock = SysXattrMock::GetMock();
+
+    EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>())).WillOnce(testing::Return(true));
+    EXPECT_CALL(*libnMock, GetThisVar()).WillOnce(testing::Return(reinterpret_cast<napi_value>(&entity)));
+    EXPECT_CALL(*libnMock, napi_unwrap(testing::_, testing::_, testing::_))
+        .WillOnce(testing::DoAll(testing::SetArgPointee<2>(static_cast<void *>(&entity)), testing::Return(napi_ok)));
+    EXPECT_CALL(*libnMock, CreateInt32(testing::_, static_cast<int32_t>(LOCAL)))
+        .WillOnce(testing::Return(NVal { env, val }));
+    EXPECT_CALL(*xattrMock, getxattr(testing::_, testing::_, testing::_, testing::_)).Times(0);
+    EXPECT_CALL(*xattrMock, fgetxattr(testing::_, testing::_, testing::_, testing::_)).Times(0);
+    EXPECT_CALL(*libnMock, ThrowErr(testing::_)).Times(0);
+
+    auto result = ModuleFileIO::StatNExporter::GetLocation(env, info);
+    testing::Mock::VerifyAndClearExpectations(libnMock.get());
+    testing::Mock::VerifyAndClearExpectations(xattrMock.get());
+    ASSERT_NE(result, nullptr);
+
+    GTEST_LOG_(INFO) << "StatNExporter-end StatNExporter_Location_001";
+}
+
+/**
+ * @tc.name: StatNExporter_Location_002
+ * @tc.desc: Test function of StatNExporter::GetLocation interface for SUCCESS when fileInfo is path.
+ * @tc.size: SMALL
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ */
+HWTEST_F(StatNExporter, StatNExporter_Location_002, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StatNExporter-begin StatNExporter_Location_002";
+
+    napi_env env = reinterpret_cast<napi_env>(0x1000);
+    napi_callback_info info = reinterpret_cast<napi_callback_info>(0x1000);
+    napi_value val = reinterpret_cast<napi_value>(0x2000);
+    const char *testPath = "/data/storage/el2/base/files/test.txt";
+    auto fileInfo = make_shared<FileInfo>();
+    fileInfo->isPath = true;
+    fileInfo->path = make_unique<char[]>(strlen(testPath) + 1);
+    auto copyRet = strncpy_s(fileInfo->path.get(), strlen(testPath) + 1, testPath, strlen(testPath));
+    ASSERT_EQ(copyRet, EOK);
+    StatEntity entity;
+    entity.fileInfo_ = fileInfo;
+    auto libnMock = LibnMock::GetMock();
+    auto xattrMock = SysXattrMock::GetMock();
+    Location expectedLocation = CLOUD;
+
+    EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>())).WillOnce(testing::Return(true));
+    EXPECT_CALL(*libnMock, GetThisVar()).WillOnce(testing::Return(reinterpret_cast<napi_value>(&entity)));
+    EXPECT_CALL(*libnMock, napi_unwrap(testing::_, testing::_, testing::_))
+        .WillOnce(testing::DoAll(testing::SetArgPointee<2>(static_cast<void *>(&entity)), testing::Return(napi_ok)));
+    EXPECT_CALL(*xattrMock, getxattr(testing::_, testing::_, testing::_, testing::_))
+        .WillOnce(testing::DoAll(
+            testing::Invoke([&expectedLocation](const char *, const char *, void *value, size_t) {
+                *static_cast<char *>(value) = static_cast<char>(expectedLocation + '0');
+            }),
+            testing::Return(1)));
+    EXPECT_CALL(*libnMock, CreateInt32(testing::_, static_cast<int32_t>(expectedLocation)))
+        .WillOnce(testing::Return(NVal { env, val }));
+    EXPECT_CALL(*libnMock, ThrowErr(testing::_)).Times(0);
+
+    auto result = ModuleFileIO::StatNExporter::GetLocation(env, info);
+    testing::Mock::VerifyAndClearExpectations(libnMock.get());
+    testing::Mock::VerifyAndClearExpectations(xattrMock.get());
+    ASSERT_NE(result, nullptr);
+
+    GTEST_LOG_(INFO) << "StatNExporter-end StatNExporter_Location_002";
+}
+
+/**
+ * @tc.name: StatNExporter_Location_003
+ * @tc.desc: Test function of StatNExporter::GetLocation interface for SUCCESS when fileInfo is FD.
+ * @tc.size: SMALL
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ */
+HWTEST_F(StatNExporter, StatNExporter_Location_003, testing::ext::TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "StatNExporter-begin StatNExporter_Location_003";
+
+    napi_env env = reinterpret_cast<napi_env>(0x1000);
+    napi_callback_info info = reinterpret_cast<napi_callback_info>(0x1000);
+    napi_value val = reinterpret_cast<napi_value>(0x2000);
+    auto fileInfo = make_shared<FileInfo>();
+    fileInfo->fdg = make_unique<DistributedFS::FDGuard>(1, false);
+    StatEntity entity;
+    entity.fileInfo_ = fileInfo;
+    auto libnMock = LibnMock::GetMock();
+    auto xattrMock = SysXattrMock::GetMock();
+    Location expectedLocation = CLOUD;
+
+    EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>())).WillOnce(testing::Return(true));
+    EXPECT_CALL(*libnMock, GetThisVar()).WillOnce(testing::Return(reinterpret_cast<napi_value>(&entity)));
+    EXPECT_CALL(*libnMock, napi_unwrap(testing::_, testing::_, testing::_))
+        .WillOnce(testing::DoAll(testing::SetArgPointee<2>(static_cast<void *>(&entity)), testing::Return(napi_ok)));
+    EXPECT_CALL(*xattrMock, fgetxattr(testing::_, testing::_, testing::_, testing::_))
+        .WillOnce(testing::DoAll(
+            testing::Invoke([&expectedLocation](int, const char *, void *value, size_t) {
+                *static_cast<char *>(value) = static_cast<char>(expectedLocation + '0');
+            }),
+            testing::Return(1)));
+    EXPECT_CALL(*xattrMock, getxattr(testing::_, testing::_, testing::_, testing::_)).Times(0);
+    EXPECT_CALL(*libnMock, CreateInt32(testing::_, static_cast<int32_t>(expectedLocation)))
+        .WillOnce(testing::Return(NVal { env, val }));
+    EXPECT_CALL(*libnMock, ThrowErr(testing::_)).Times(0);
+
+    auto result = ModuleFileIO::StatNExporter::GetLocation(env, info);
+    testing::Mock::VerifyAndClearExpectations(libnMock.get());
+    testing::Mock::VerifyAndClearExpectations(xattrMock.get());
+    ASSERT_NE(result, nullptr);
+
+    GTEST_LOG_(INFO) << "StatNExporter-end StatNExporter_Location_003";
 }
 } // namespace OHOS::FileManagement::ModuleFileIO::Test
