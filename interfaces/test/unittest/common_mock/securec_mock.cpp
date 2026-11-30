@@ -15,8 +15,8 @@
 
 #include "securec_mock.h"
 
+#include <cerrno>
 #include <dlfcn.h>
-#include <errno.h>
 
 namespace OHOS::FileManagement::ModuleFileIO::Test {
 

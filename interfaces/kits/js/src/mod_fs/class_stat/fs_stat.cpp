@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,6 +15,7 @@
 
 #include "fs_stat.h"
 
+#include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -136,16 +137,17 @@ int64_t FsStat::GetBlocks()
 #if !defined(WIN_PLATFORM) && !defined(IOS_PLATFORM) && !defined(PREVIEW_LINUX)
 int32_t FsStat::GetLocation()
 {
+    if (entity->fileInfo_ == nullptr) {
+        HILOGE("fileInfo is null, return default location LOCAL, st_ino: %{public}" PRIu64,
+            static_cast<uint64_t>(entity->stat_.st_ino));
+        return static_cast<int32_t>(LOCAL);
+    }
     std::unique_ptr<char[]> value = CreateUniquePtr<char[]>(MAX_ATTR_NAME);
     if (value == nullptr) {
         HILOGE("Getxattr memory out, errno is %{public}d", errno);
         return ENOMEM;
     }
 
-    if (entity->fileInfo_ == nullptr) {
-        HILOGE("fileInfo is null, return default location LOCAL");
-        return static_cast<int32_t>(LOCAL);
-    }
     ssize_t size = 0;
     if (entity->fileInfo_->isPath) {
         size = getxattr(entity->fileInfo_->path.get(), CLOUD_LOCATION_ATTR.c_str(), value.get(), MAX_ATTR_NAME);

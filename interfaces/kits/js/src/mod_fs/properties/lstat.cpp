@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2023 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -24,6 +24,7 @@
 #include "file_utils.h"
 #include "filemgmt_libhilog.h"
 #include "file_fs_metrics.h"
+#include "path_utils.h"
 
 namespace OHOS::FileManagement::ModuleFileIO {
 using namespace std;
@@ -46,19 +47,50 @@ static string ParsePath(const string &pathStr)
     return pathStr;
 }
 
-static shared_ptr<FileInfo> CreateFileInfoFromPath(const string &path)
+static shared_ptr<FileInfo> CreateFileInfoFromPath(const string &path, int &err)
 {
 #if !defined(WIN_PLATFORM) && !defined(IOS_PLATFORM) && !defined(PREVIEW_LINUX)
-    size_t length = path.length() + 1;
-    auto pathChars = std::make_unique<char[]>(length);
-    if (strncpy_s(pathChars.get(), length, path.c_str(), path.length()) != EOK) {
-        HILOGE("Copy file path failed!");
+    auto pathChars = CreatePathChars(path, err);
+    if (pathChars == nullptr) {
+        HILOGE("Failed to copy file path, ret: %{public}d", err);
         return nullptr;
     }
-    return make_shared<FileInfo>(FileInfo { true, move(pathChars), {} });
+    auto fileInfo = CreateSharedPtr<FileInfo>(FileInfo { true, move(pathChars), {} });
+    if (fileInfo == nullptr) {
+        err = ENOMEM;
+        HILOGE("Failed to request heap memory.");
+        return nullptr;
+    }
+    return fileInfo;
 #else
+    err = 0;
     return make_shared<FileInfo>();
 #endif
+}
+
+// Take the whole StatEntity so that arg->fileInfo_ is read only inside the
+// platform guard: the member exists only where location resolution is compiled
+// in (see stat_entity.h).
+static NVal InstantiateStatVal(napi_env env, const shared_ptr<StatEntity> &arg, bool async)
+{
+#if !defined(WIN_PLATFORM) && !defined(IOS_PLATFORM) && !defined(PREVIEW_LINUX)
+    return CommonFunc::InstantiateStat(env, arg->stat_, arg->fileInfo_, async);
+#else
+    return CommonFunc::InstantiateStat(env, arg->stat_, async);
+#endif
+}
+
+// Create the FileInfo for stat location resolution, reporting the metric and
+// throwing the JS error on failure, so that Sync/Async share the same guard.
+static shared_ptr<FileInfo> CreateStatFileInfo(napi_env env, const string &path, const char *event)
+{
+    int err = ENOMEM;
+    auto fileInfo = CreateFileInfoFromPath(path, err);
+    if (fileInfo == nullptr) {
+        METRICS_ERROR(event, NError(err).GetErrCode());
+        NError(err).ThrowErr(env);
+    }
+    return fileInfo;
 }
 
 napi_value Lstat::Sync(napi_env env, napi_callback_info info)
@@ -92,10 +124,8 @@ napi_value Lstat::Sync(napi_env env, napi_callback_info info)
         return nullptr;
     }
 #if !defined(WIN_PLATFORM) && !defined(IOS_PLATFORM) && !defined(PREVIEW_LINUX)
-    auto fileInfo = CreateFileInfoFromPath(path);
+    auto fileInfo = CreateStatFileInfo(env, path, "CoreFileKit.fileio.Dyn.lstatSync.Err");
     if (fileInfo == nullptr) {
-        METRICS_ERROR("CoreFileKit.fileio.Dyn.lstatSync.Err", NError(ENOMEM).GetErrCode());
-        NError(ENOMEM).ThrowErr(env);
         return nullptr;
     }
     return CommonFunc::InstantiateStat(env, lstat_req->statbuf, fileInfo).val_;
@@ -140,10 +170,14 @@ napi_value Lstat::Async(napi_env env, napi_callback_info info)
     }
     string path = ParsePath(string(tmp.get()));
     auto arg = CreateSharedPtr<StatEntity>();
-    auto fileInfo = CreateFileInfoFromPath(path);
-    if (arg == nullptr || fileInfo == nullptr) {
+    if (arg == nullptr) {
         HILOGE("Failed to request heap memory.");
+        METRICS_ERROR("CoreFileKit.fileio.Dyn.lstat.Err", NError(ENOMEM).GetErrCode());
         NError(ENOMEM).ThrowErr(env);
+        return nullptr;
+    }
+    auto fileInfo = CreateStatFileInfo(env, path, "CoreFileKit.fileio.Dyn.lstat.Err");
+    if (fileInfo == nullptr) {
         return nullptr;
     }
     auto cbExec = [arg, path, fileInfo]() -> NError {
@@ -157,11 +191,7 @@ napi_value Lstat::Async(napi_env env, napi_callback_info info)
         if (err) {
             return { env, err.GetNapiErr(env) };
         }
-#if !defined(WIN_PLATFORM) && !defined(IOS_PLATFORM) && !defined(PREVIEW_LINUX)
-        return CommonFunc::InstantiateStat(env, arg->stat_, arg->fileInfo_, true);
-#else
-        return CommonFunc::InstantiateStat(env, arg->stat_, true);
-#endif
+        return InstantiateStatVal(env, arg, true);
     };
     NVal thisVar(env, funcArg.GetThisVar());
     if (funcArg.GetArgc() == NARG_CNT::ONE) {

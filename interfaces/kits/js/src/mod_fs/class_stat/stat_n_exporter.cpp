@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2022-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -16,6 +16,7 @@
 #include "stat_entity.h"
 #include "stat_n_exporter.h"
 
+#include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -347,7 +348,8 @@ napi_value StatNExporter::GetLocation(napi_env env, napi_callback_info info)
         return nullptr;
     }
     if (statEntity->fileInfo_ == nullptr) {
-        HILOGE("fileInfo is null, return default location LOCAL");
+        HILOGE("fileInfo is null, return default location LOCAL, st_ino: %{public}" PRIu64,
+            static_cast<uint64_t>(statEntity->stat_.st_ino));
         return NVal::CreateInt32(env, static_cast<int32_t>(LOCAL)).val_;
     }
     std::unique_ptr<char[]> value = CreateUniquePtr<char[]>(MAX_ATTR_NAME);

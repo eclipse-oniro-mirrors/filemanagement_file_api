@@ -33,6 +33,47 @@ using namespace std;
 using namespace std::filesystem;
 using namespace OHOS::FileManagement::ModuleFileIO;
 
+static const int EXPECTED_ST_BLOCKS = 8;
+static const int NAPI_UNWRAP_DATA_ARG = 2;
+
+static tuple<bool, unique_ptr<char[]>, size_t> MakePathResult(const char *path)
+{
+    auto ptr = make_unique<char[]>(strlen(path) + 1);
+    if (strncpy_s(ptr.get(), strlen(path) + 1, path, strlen(path)) != EOK) {
+        return { false, nullptr, 0 };
+    }
+    return { true, move(ptr), 1 };
+}
+
+static int FillStatBlocks(uv_loop_t *, uv_fs_t *req, const char *, uv_fs_cb)
+{
+    req->statbuf.st_blocks = EXPECTED_ST_BLOCKS;
+    return 0;
+}
+
+static void RunExecuteCbAndCheck(napi_env env, napi_async_execute_callback executeCb, void *data, napi_value stat)
+{
+    ASSERT_NE(executeCb, nullptr);
+    ASSERT_NE(data, nullptr);
+    executeCb(env, data);
+    testing::Mock::VerifyAndClearExpectations(LibnMock::GetMock().get());
+    testing::Mock::VerifyAndClearExpectations(UvFsMock::GetMock().get());
+    EXPECT_NE(stat, nullptr);
+}
+
+static void RunCompleteCbAndCheck(napi_env env, void *data, napi_value val, StatEntity &entity)
+{
+    auto libnMock = LibnMock::GetMock();
+    EXPECT_CALL(*libnMock, InstantiateClass(testing::_, testing::_, testing::_)).WillOnce(testing::Return(val));
+    EXPECT_CALL(*libnMock, napi_unwrap(testing::_, testing::_, testing::_))
+        .WillOnce(testing::DoAll(testing::SetArgPointee<NAPI_UNWRAP_DATA_ARG>(static_cast<void *>(&entity)),
+            testing::Return(napi_ok)));
+    static_cast<LibN::NAsyncContext *>(data)->cbComplete_(env, LibN::NError(LibN::ERRNO_NOERR));
+    testing::Mock::VerifyAndClearExpectations(libnMock.get());
+    EXPECT_NE(entity.fileInfo_, nullptr);
+    EXPECT_EQ(entity.stat_.st_blocks, EXPECTED_ST_BLOCKS);
+}
+
 class LstatMockTest : public testing::Test {
 public:
     static void SetUpTestSuite(void);
@@ -86,14 +127,7 @@ HWTEST_F(LstatMockTest, LstatMockTest_Sync_001, testing::ext::TestSize.Level1)
     const char *testUri = "file://com.example.statsupporturi/data/storage/el2/base/files/test.txt";
     auto libnMock = LibnMock::GetMock();
     auto uvMock = UvFsMock::GetMock();
-    tuple<bool, unique_ptr<char[]>, size_t> uriPathResult = { true,
-        [&]() -> unique_ptr<char[]> {
-            auto ptr = make_unique<char[]>(strlen(testUri) + 1);
-            auto ret = strncpy_s(ptr.get(), strlen(testUri) + 1, testUri, strlen(testUri));
-            EXPECT_EQ(ret, EOK);
-            return ptr;
-        }(),
-        1 };
+    auto uriPathResult = MakePathResult(testUri);
 
     EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>())).WillOnce(testing::Return(true));
     EXPECT_CALL(*libnMock, ToUTF8StringPath()).WillOnce(testing::Return(testing::ByMove(std::move(uriPathResult))));
@@ -126,14 +160,7 @@ HWTEST_F(LstatMockTest, LstatMockTest_Sync_002, testing::ext::TestSize.Level1)
     const char *testUri = "/data/storage/el2/base/files/test.txt";
     auto libnMock = LibnMock::GetMock();
     auto uvMock = UvFsMock::GetMock();
-    tuple<bool, unique_ptr<char[]>, size_t> uriPathResult = { true,
-        [&]() -> unique_ptr<char[]> {
-            auto ptr = make_unique<char[]>(strlen(testUri) + 1);
-            auto ret = strncpy_s(ptr.get(), strlen(testUri) + 1, testUri, strlen(testUri));
-            EXPECT_EQ(ret, EOK);
-            return ptr;
-        }(),
-        1 };
+    auto uriPathResult = MakePathResult(testUri);
 
     EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>())).WillOnce(testing::Return(true));
     EXPECT_CALL(*libnMock, ToUTF8StringPath()).WillOnce(testing::Return(testing::ByMove(std::move(uriPathResult))));
@@ -167,14 +194,7 @@ HWTEST_F(LstatMockTest, LstatMockTest_Sync_003, testing::ext::TestSize.Level1)
     const char *testUri = "datashare://com.example.statsupporturi/data/storage/el2/base/files/test.txt";
     auto libnMock = LibnMock::GetMock();
     auto uvMock = UvFsMock::GetMock();
-    tuple<bool, unique_ptr<char[]>, size_t> uriPathResult = { true,
-        [&]() -> unique_ptr<char[]> {
-            auto ptr = make_unique<char[]>(strlen(testUri) + 1);
-            auto ret = strncpy_s(ptr.get(), strlen(testUri) + 1, testUri, strlen(testUri));
-            EXPECT_EQ(ret, EOK);
-            return ptr;
-        }(),
-        1 };
+    auto uriPathResult = MakePathResult(testUri);
 
     EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>())).WillOnce(testing::Return(true));
     EXPECT_CALL(*libnMock, ToUTF8StringPath()).WillOnce(testing::Return(testing::ByMove(std::move(uriPathResult))));
@@ -260,23 +280,13 @@ HWTEST_F(LstatMockTest, LstatMockTest_Sync_006, testing::ext::TestSize.Level1)
     const char *testPath = "/data/storage/el2/base/files/test.txt";
     auto libnMock = LibnMock::GetMock();
     auto uvMock = UvFsMock::GetMock();
-    tuple<bool, unique_ptr<char[]>, size_t> pathResult = { true,
-        [&]() -> unique_ptr<char[]> {
-            auto ptr = make_unique<char[]>(strlen(testPath) + 1);
-            auto ret = strncpy_s(ptr.get(), strlen(testPath) + 1, testPath, strlen(testPath));
-            EXPECT_EQ(ret, EOK);
-            return ptr;
-        }(),
-        1 };
+    auto pathResult = MakePathResult(testPath);
     StatEntity entity;
 
     EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>())).WillOnce(testing::Return(true));
     EXPECT_CALL(*libnMock, ToUTF8StringPath()).WillOnce(testing::Return(testing::ByMove(std::move(pathResult))));
     EXPECT_CALL(*uvMock, uv_fs_lstat(testing::_, testing::_, testing::_, testing::_))
-        .WillOnce(testing::Invoke([](uv_loop_t *, uv_fs_t *req, const char *, uv_fs_cb) {
-            req->statbuf.st_blocks = 8;
-            return 0;
-        }));
+        .WillOnce(testing::Invoke(FillStatBlocks));
     EXPECT_CALL(*uvMock, uv_fs_req_cleanup(testing::_));
     EXPECT_CALL(*libnMock, InstantiateClass(testing::_, testing::_, testing::_)).WillOnce(testing::Return(val));
     EXPECT_CALL(*libnMock, napi_unwrap(testing::_, testing::_, testing::_))
@@ -310,14 +320,7 @@ HWTEST_F(LstatMockTest, LstatMockTest_Sync_007, testing::ext::TestSize.Level1)
     auto libnMock = LibnMock::GetMock();
     auto uvMock = UvFsMock::GetMock();
     auto securecMock = SecurecMock::GetMock();
-    tuple<bool, unique_ptr<char[]>, size_t> pathResult = { true,
-        [&]() -> unique_ptr<char[]> {
-            auto ptr = make_unique<char[]>(strlen(testPath) + 1);
-            auto ret = strncpy_s(ptr.get(), strlen(testPath) + 1, testPath, strlen(testPath));
-            EXPECT_EQ(ret, EOK);
-            return ptr;
-        }(),
-        1 };
+    auto pathResult = MakePathResult(testPath);
 
     EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>())).WillOnce(testing::Return(true));
     EXPECT_CALL(*libnMock, ToUTF8StringPath()).WillOnce(testing::Return(testing::ByMove(std::move(pathResult))));
@@ -333,7 +336,7 @@ HWTEST_F(LstatMockTest, LstatMockTest_Sync_007, testing::ext::TestSize.Level1)
     testing::Mock::VerifyAndClearExpectations(libnMock.get());
     testing::Mock::VerifyAndClearExpectations(uvMock.get());
     testing::Mock::VerifyAndClearExpectations(securecMock.get());
-    libnMock->VerifyAndClearErr(13900011, "Out of memory");
+    libnMock->VerifyAndClearErr(13900020, "Invalid argument");
     EXPECT_EQ(stat, nullptr);
 
     GTEST_LOG_(INFO) << "LstatMockTest-end LstatMockTest_Sync_007";
@@ -354,14 +357,7 @@ HWTEST_F(LstatMockTest, LstatMockTest_Async_001, testing::ext::TestSize.Level1)
     const char *testPath = "/data/storage/el2/base/files/test.txt";
     auto libnMock = LibnMock::GetMock();
     auto securecMock = SecurecMock::GetMock();
-    tuple<bool, unique_ptr<char[]>, size_t> pathResult = { true,
-        [&]() -> unique_ptr<char[]> {
-            auto ptr = make_unique<char[]>(strlen(testPath) + 1);
-            auto ret = strncpy_s(ptr.get(), strlen(testPath) + 1, testPath, strlen(testPath));
-            EXPECT_EQ(ret, EOK);
-            return ptr;
-        }(),
-        1 };
+    auto pathResult = MakePathResult(testPath);
 
     EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>(), testing::A<size_t>())).WillOnce(testing::Return(true));
     EXPECT_CALL(*libnMock, ToUTF8StringPath()).WillOnce(testing::Return(testing::ByMove(std::move(pathResult))));
@@ -374,7 +370,7 @@ HWTEST_F(LstatMockTest, LstatMockTest_Async_001, testing::ext::TestSize.Level1)
 
     testing::Mock::VerifyAndClearExpectations(libnMock.get());
     testing::Mock::VerifyAndClearExpectations(securecMock.get());
-    libnMock->VerifyAndClearErr(13900011, "Out of memory");
+    libnMock->VerifyAndClearErr(13900020, "Invalid argument");
     EXPECT_EQ(stat, nullptr);
 
     GTEST_LOG_(INFO) << "LstatMockTest-end LstatMockTest_Async_001";
@@ -398,14 +394,7 @@ HWTEST_F(LstatMockTest, LstatMockTest_Async_002, testing::ext::TestSize.Level1)
     auto uvMock = UvFsMock::GetMock();
     napi_async_execute_callback executeCb = nullptr;
     void *data = nullptr;
-    tuple<bool, unique_ptr<char[]>, size_t> pathResult = { true,
-        [&]() -> unique_ptr<char[]> {
-            auto ptr = make_unique<char[]>(strlen(testPath) + 1);
-            auto ret = strncpy_s(ptr.get(), strlen(testPath) + 1, testPath, strlen(testPath));
-            EXPECT_EQ(ret, EOK);
-            return ptr;
-        }(),
-        1 };
+    auto pathResult = MakePathResult(testPath);
 
     EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>(), testing::A<size_t>())).WillOnce(testing::Return(true));
     EXPECT_CALL(*libnMock, GetArg(static_cast<size_t>(NARG_POS::FIRST))).WillOnce(testing::Return(val));
@@ -423,37 +412,16 @@ HWTEST_F(LstatMockTest, LstatMockTest_Async_002, testing::ext::TestSize.Level1)
             testing::Return(napi_ok)));
     EXPECT_CALL(*libnMock, napi_queue_async_work(testing::_, testing::_)).WillOnce(testing::Return(napi_ok));
     EXPECT_CALL(*uvMock, uv_fs_lstat(testing::_, testing::_, testing::_, testing::_))
-        .WillOnce(testing::Invoke([](uv_loop_t *, uv_fs_t *req, const char *, uv_fs_cb) {
-            req->statbuf.st_blocks = 8;
-            return 0;
-        }));
+        .WillOnce(testing::Invoke(FillStatBlocks));
     EXPECT_CALL(*uvMock, uv_fs_req_cleanup(testing::_));
     EXPECT_CALL(*libnMock, ThrowErr(testing::_)).Times(0);
 
     auto stat = Lstat::Async(env, info);
 
-    // Drive the async work manually: run the execute trampoline so that LstatExec fills
-    // arg->stat_ and arg->fileInfo_ for the promise context.
-    ASSERT_NE(executeCb, nullptr);
-    ASSERT_NE(data, nullptr);
-    executeCb(env, data);
+    RunExecuteCbAndCheck(env, executeCb, data, stat);
 
-    testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    testing::Mock::VerifyAndClearExpectations(uvMock.get());
-    EXPECT_NE(stat, nullptr);
-
-    // Run the completion callback so that InstantiateStat transfers stat_ and fileInfo_
-    // into the stat entity, then assert the async fileInfo propagation is covered.
     StatEntity entity;
-    EXPECT_CALL(*libnMock, InstantiateClass(testing::_, testing::_, testing::_)).WillOnce(testing::Return(val));
-    EXPECT_CALL(*libnMock, napi_unwrap(testing::_, testing::_, testing::_))
-        .WillOnce(testing::DoAll(testing::SetArgPointee<2>(static_cast<void *>(&entity)), testing::Return(napi_ok)));
-    auto ctx = static_cast<LibN::NAsyncContext *>(data);
-    ctx->cbComplete_(env, LibN::NError(LibN::ERRNO_NOERR));
-
-    testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    EXPECT_NE(entity.fileInfo_, nullptr);
-    EXPECT_EQ(entity.stat_.st_blocks, 8);
+    RunCompleteCbAndCheck(env, data, val, entity);
 
     GTEST_LOG_(INFO) << "LstatMockTest-end LstatMockTest_Async_002";
 }
@@ -477,14 +445,7 @@ HWTEST_F(LstatMockTest, LstatMockTest_Async_003, testing::ext::TestSize.Level1)
     auto uvMock = UvFsMock::GetMock();
     napi_async_execute_callback executeCb = nullptr;
     void *data = nullptr;
-    tuple<bool, unique_ptr<char[]>, size_t> pathResult = { true,
-        [&]() -> unique_ptr<char[]> {
-            auto ptr = make_unique<char[]>(strlen(testPath) + 1);
-            auto ret = strncpy_s(ptr.get(), strlen(testPath) + 1, testPath, strlen(testPath));
-            EXPECT_EQ(ret, EOK);
-            return ptr;
-        }(),
-        1 };
+    auto pathResult = MakePathResult(testPath);
 
     EXPECT_CALL(*libnMock, InitArgs(testing::A<size_t>(), testing::A<size_t>())).WillOnce(testing::Return(true));
     EXPECT_CALL(*libnMock, GetArg(static_cast<size_t>(NARG_POS::FIRST))).WillOnce(testing::Return(val));
@@ -506,38 +467,17 @@ HWTEST_F(LstatMockTest, LstatMockTest_Async_003, testing::ext::TestSize.Level1)
             testing::Return(napi_ok)));
     EXPECT_CALL(*libnMock, napi_queue_async_work(testing::_, testing::_)).WillOnce(testing::Return(napi_ok));
     EXPECT_CALL(*uvMock, uv_fs_lstat(testing::_, testing::_, testing::_, testing::_))
-        .WillOnce(testing::Invoke([](uv_loop_t *, uv_fs_t *req, const char *, uv_fs_cb) {
-            req->statbuf.st_blocks = 8;
-            return 0;
-        }));
+        .WillOnce(testing::Invoke(FillStatBlocks));
     EXPECT_CALL(*uvMock, uv_fs_req_cleanup(testing::_));
     EXPECT_CALL(*libnMock, CreateUndefined(testing::_)).WillOnce(testing::Return(NVal { env, val }));
     EXPECT_CALL(*libnMock, ThrowErr(testing::_)).Times(0);
 
     auto stat = Lstat::Async(env, info);
 
-    // Drive the async work manually: run the execute trampoline so that LstatExec fills
-    // arg->stat_ and arg->fileInfo_ for the callback context.
-    ASSERT_NE(executeCb, nullptr);
-    ASSERT_NE(data, nullptr);
-    executeCb(env, data);
+    RunExecuteCbAndCheck(env, executeCb, data, stat);
 
-    testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    testing::Mock::VerifyAndClearExpectations(uvMock.get());
-    EXPECT_NE(stat, nullptr);
-
-    // Run the completion callback so that InstantiateStat transfers stat_ and fileInfo_
-    // into the stat entity, then assert the async fileInfo propagation is covered.
     StatEntity entity;
-    EXPECT_CALL(*libnMock, InstantiateClass(testing::_, testing::_, testing::_)).WillOnce(testing::Return(val));
-    EXPECT_CALL(*libnMock, napi_unwrap(testing::_, testing::_, testing::_))
-        .WillOnce(testing::DoAll(testing::SetArgPointee<2>(static_cast<void *>(&entity)), testing::Return(napi_ok)));
-    auto ctx = static_cast<LibN::NAsyncContext *>(data);
-    ctx->cbComplete_(env, LibN::NError(LibN::ERRNO_NOERR));
-
-    testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    EXPECT_NE(entity.fileInfo_, nullptr);
-    EXPECT_EQ(entity.stat_.st_blocks, 8);
+    RunCompleteCbAndCheck(env, data, val, entity);
 
     GTEST_LOG_(INFO) << "LstatMockTest-end LstatMockTest_Async_003";
 }
