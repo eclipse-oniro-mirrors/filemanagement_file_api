@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Huawei Device Co., Ltd.
+ * Copyright (c) 2025-2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -23,6 +23,7 @@
 #include "file_uri.h"
 #include "file_utils.h"
 #include "filemgmt_libhilog.h"
+#include "path_utils.h"
 #include "stat_instantiator.h"
 
 namespace OHOS::FileManagement::ModuleFileIO {
@@ -61,12 +62,11 @@ FsResult<FsStat *> LstatCore::DoLstat(const string &path)
     }
 
 #if !defined(WIN_PLATFORM) && !defined(IOS_PLATFORM) && !defined(PREVIEW_LINUX)
-    size_t length = pathStr.length() + 1;
-    auto chars = std::make_unique<char[]>(length);
-    ret = strncpy_s(chars.get(), length, pathStr.c_str(), pathStr.length());
-    if (ret != EOK) {
-        HILOGE("Copy file path failed!");
-        return FsResult<FsStat *>::Error(ret);
+    int err = ENOMEM;
+    auto chars = CreatePathChars(pathStr, err);
+    if (chars == nullptr) {
+        HILOGE("Failed to copy file path, ret: %{public}d", err);
+        return FsResult<FsStat *>::Error(err);
     }
     struct FileInfo info = { true, move(chars), {} };
     auto arg = CreateSharedPtr<FileInfo>(move(info));

@@ -61,6 +61,12 @@ public:
     virtual napi_status napi_call_function(napi_env env, napi_value recv, napi_value func,
         size_t argc, const napi_value *argv, napi_value *result) = 0;
     virtual napi_status napi_get_and_clear_last_exception(napi_env env, napi_value *result) = 0;
+    virtual napi_status napi_create_promise(napi_env env, napi_deferred *deferred, napi_value *result) = 0;
+    // CC-OFFNXT(G.FUN.01-CPP) Signature mirrors the fixed N-API ABI for transparent mocking.
+    virtual napi_status napi_create_async_work(napi_env env, napi_value async_resource,
+        napi_value async_resource_name, napi_async_execute_callback execute, napi_async_complete_callback complete,
+        void *data, napi_async_work *result) = 0;
+    virtual napi_status napi_queue_async_work(napi_env env, napi_async_work work) = 0;
     virtual napi_value InstantiateClass(
         napi_env env, const std::string &className, const std::vector<napi_value> &args) = 0;
 
@@ -123,6 +129,12 @@ public:
     MOCK_METHOD(napi_status, napi_call_function,
         (napi_env, napi_value, napi_value, size_t, const napi_value *, napi_value *), (override));
     MOCK_METHOD(napi_status, napi_get_and_clear_last_exception, (napi_env, napi_value *), (override));
+    MOCK_METHOD(napi_status, napi_create_promise, (napi_env, napi_deferred *, napi_value *), (override));
+    MOCK_METHOD(napi_status, napi_create_async_work,
+        (napi_env, napi_value, napi_value, napi_async_execute_callback, napi_async_complete_callback, void *,
+            napi_async_work *),
+        (override));
+    MOCK_METHOD(napi_status, napi_queue_async_work, (napi_env, napi_async_work), (override));
     MOCK_METHOD(
         napi_value, InstantiateClass, (napi_env, const std::string&, const std::vector<napi_value>&), (override));
 
