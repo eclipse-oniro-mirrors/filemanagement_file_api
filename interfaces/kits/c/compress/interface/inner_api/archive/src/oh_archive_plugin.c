@@ -64,20 +64,19 @@ static void ArchiveReaderLoadHispeedPlugin()
     g_hispeedArchivePlugin.HSDZipReaderFmtOps = &g_HSDZipReaderFmtOps;
 }
 
-__attribute__((destructor)) static void ArchiveUnloadHispeedPlugin()
-{
-    pthread_mutex_lock(&g_pluginMutex);
-    if (g_HSDCompressHandle != NULL) {
-        dlclose(g_HSDCompressHandle);
-        g_HSDCompressHandle = NULL;
-    }
-    pthread_mutex_unlock(&g_pluginMutex);
-}
-
+/*
+ * 插件一经 dlopen 常驻进程生命周期，不主动 dlclose，由 OS 统一回收
+ * （与 glibc NSS / GStreamer 常驻插件的做法一致）：
+ * 退出/卸载时 dlclose 可能抽走仍在插件函数中执行的 worker 线程代码（SIGSEGV）。
+ * 本文件不再提供任何卸载路径；测试钩子见 ReleaseHispeedArchivePluginHandle。
+ */
 static void ArchiveLoadHispeedPlugin()
 {
-    g_HSDCompressHandle = dlopen(HISPEED_ARCHIVE_SO_PATH, RTLD_LAZY);
+    pthread_mutex_lock(&g_pluginMutex);
+    /* RTLD_NODELETE: 插件常驻，即便将来有人 dlclose 也不 unmap（纵深防御） */
+    g_HSDCompressHandle = dlopen(HISPEED_ARCHIVE_SO_PATH, RTLD_LAZY | RTLD_NODELETE);
     if (g_HSDCompressHandle == NULL) {
+        pthread_mutex_unlock(&g_pluginMutex);
         return;
     }
 
@@ -115,6 +114,8 @@ static void ArchiveLoadHispeedPlugin()
     CloseHispeedArchivePluginIfSymNotFound((GenericFuncPtr)g_hispeedArchivePlugin.bufferWriteCompressBound);
 
     ArchiveReaderLoadHispeedPlugin();
+
+    pthread_mutex_unlock(&g_pluginMutex);
 }
 
 ARCHIVE_API const HispeedArchivePlugin *GetHispeedArchivePluginHandle()
@@ -126,6 +127,9 @@ ARCHIVE_API const HispeedArchivePlugin *GetHispeedArchivePluginHandle()
     return &g_hispeedArchivePlugin;
 }
 
+#ifdef ARCHIVE_PLUGIN_TEST_HOOK
+/* Test-only: force fallback to zlib soft path by unloading the plugin.
+ * Not compiled into the production .so (no exported writer symbol). */
 ARCHIVE_API void ReleaseHispeedArchivePluginHandle()
 {
     pthread_mutex_lock(&g_pluginMutex);
@@ -137,3 +141,4 @@ ARCHIVE_API void ReleaseHispeedArchivePluginHandle()
     }
     pthread_mutex_unlock(&g_pluginMutex);
 }
+#endif

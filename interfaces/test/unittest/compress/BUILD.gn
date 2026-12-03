@@ -14,8 +14,85 @@
 import("//build/test.gni")
 import("//foundation/filemanagement/file_api/file_api.gni")
 
+# Test-only sources of oharchive, compiled with ARCHIVE_PLUGIN_TEST_HOOK so
+# that ReleaseHispeedArchivePluginHandle() exists for the unit tests below
+# (they call it to force the zlib fallback path). The objects are linked
+# directly into the test executables — no separate test .so is produced.
+ohos_source_set("oharchive_test_sources") {
+  testonly = true
+  branch_protector_ret = "pac_ret"
+  # required by sanitizer check (x86_64_virt): file_api targets must fully enable cfi
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  cflags = [
+    "-fvisibility=hidden",
+    "-fdata-sections",
+    "-ffunction-sections",
+    "-Oz",
+  ]
+  cflags_cc = [
+    "-fvisibility-inlines-hidden",
+    "-Oz",
+  ]
+  defines = [ "ARCHIVE_PLUGIN_TEST_HOOK" ]
+  include_dirs = [
+    "${file_api_path}/interfaces/kits/c/compress",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/stream",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/format/zip",
+    "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/src",
+    "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/include",
+  ]
+
+  sources = [
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/format/zip/zip_writer.c",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/format/zip/zip_reader.c",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/format/zip/zip_reader_impl.c",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/format/zip/zip_writer_impl.c",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/format/zip/zip_handler_common.c",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/stream/stream.c",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/stream/file/stream_file_posix.c",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/stream/memory/stream_mem.c",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/stream/raw/stream_raw.c",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/stream/compress/stream_deflate.c",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/resource/container/dir_item_queue.c",
+    "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/src/oh_archive_streamwrite.c",
+    "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/src/oh_archive_writer.c",
+    "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/src/oh_archive_plugin.c",
+    "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/src/oh_archive_reader.c",
+    "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/src/archive_utils.c",
+  ]
+  external_deps = [
+    "bounds_checking_function:libsec_shared",
+    "zlib:shared_libz",
+  ]
+
+  part_name = "file_api"
+  subsystem_name = "filemanagement"
+}
+
 common_compress_test_props = {
   module_out_path = "file_api/file_api"
+  # Must match oharchive_test_sources: CFI requires the whole test executable
+  # to be uniformly instrumented — mixing instrumented source_set objects with
+  # non-instrumented test code crashes at runtime on indirect calls.
+  sanitize = {
+    integer_overflow = true
+    ubsan = true
+    boundary_sanitize = true
+    cfi = true
+    cfi_cross_dso = true
+    debug = false
+  }
+  defines = [
+    "ARCHIVE_PLUGIN_TEST_HOOK",
+  ]
   include_dirs = [
     "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/src",
     "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/include",
@@ -23,7 +100,7 @@ common_compress_test_props = {
   ]
 
   deps = [
-    "${file_api_path}/interfaces/kits/c/compress:oharchive",
+    ":oharchive_test_sources",
   ]
 
   external_deps = [
