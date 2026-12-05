@@ -58,12 +58,14 @@ static bool ParseListenerFromOptionArg(ani_env *env, const ani_object &options, 
     ani_vm *vm = nullptr;
     if ((env->GetVM(&vm)) != ANI_OK) {
         HILOGE("Failed to get vm.");
+        env->GlobalReference_Delete(cbRef);
         return false;
     }
 
     auto listener = CreateSharedPtr<ProgressListenerAni>(vm, cbRef);
     if (listener == nullptr) {
         HILOGE("Failed to request heap memory.");
+        env->GlobalReference_Delete(cbRef);
         return false;
     }
 
