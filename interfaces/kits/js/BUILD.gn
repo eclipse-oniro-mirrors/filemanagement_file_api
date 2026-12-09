@@ -926,7 +926,7 @@ taihe_shared_library("file_fs_taihe") {
 
 generate_static_abc("ohos_file_fs_abc") {
   base_url = "$taihe_generated_file_path"
-  files = [ "$taihe_generated_file_path/@ohos.file.fs.rts" ]
+  files = [ "$taihe_generated_file_path/@ohos.file.fs.ets" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/ohos_file_fs_abc.abc"
   dependencies = [ ":run_taihe" ]
@@ -1002,7 +1002,7 @@ ohos_shared_library("ani_file_hash") {
 
 generate_static_abc("ohos_file_hash_abc") {
   base_url = "./src/mod_hash/ani/ets"
-  files = [ "./src/mod_hash/ani/ets/@ohos.file.hash.ets" ]
+  files = [ "./src/mod_hash/ani/ets/@ohos.file.hash.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/ohos_file_hash_abc.abc"
 }
