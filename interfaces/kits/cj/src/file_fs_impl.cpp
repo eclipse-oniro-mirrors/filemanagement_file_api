@@ -1000,13 +1000,14 @@ int FileFsImpl::Truncate(std::string file, int64_t len)
     if (ret < 0) {
         return GetErrorCode(ret);
     }
+    DistributedFS::FDGuard fd(ret);
     std::unique_ptr<uv_fs_t, decltype(CommonFunc::FsReqCleanup)*> ftruncate_req = {
         new (std::nothrow) uv_fs_t, CommonFunc::FsReqCleanup };
     if (!ftruncate_req) {
         HILOGE("Failed to request heap memory.");
         return GetErrorCode(ENOMEM);
     }
-    ret = uv_fs_ftruncate(nullptr, ftruncate_req.get(), ret, len, nullptr);
+    ret = uv_fs_ftruncate(nullptr, ftruncate_req.get(), fd.GetFD(), len, nullptr);
     if (ret < 0) {
         HILOGE("Failed to truncate file by path");
         return GetErrorCode(ret);
@@ -1124,6 +1125,7 @@ std::tuple<int32_t, sptr<ReadIteratorImpl>> FileFsImpl::ReadLines(char* file, st
     int ret = GetFileSize(file, offset);
     if (ret != 0) {
         HILOGE("Failed to get size of the file");
+        DropReaderIterator(iterator);
         return { GetErrorCode(ret), nullptr};
     }
     std::shared_ptr<OHOS::FileManagement::ModuleFileIO::ReaderIteratorEntity> ptr =
