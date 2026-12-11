@@ -333,6 +333,7 @@ std::tuple<int32_t, sptr<RandomAccessFileImpl>> FileFsImpl::CreateRandomAccessFi
         return {GetErrorCode(err), nullptr};
     }
  
+    int fd = -1;
     if (fileInfo.isPath) {
         if (mode < 0) {
             LOGE("Invalid flags");
@@ -353,6 +354,7 @@ std::tuple<int32_t, sptr<RandomAccessFileImpl>> FileFsImpl::CreateRandomAccessFi
             return {GetErrorCode(ret), nullptr};
         }
         fileInfo.fdg->SetFD(open_req.get()->result, false);
+        fd = open_req.get()->result;
     }
     std::shared_ptr<OHOS::FileManagement::ModuleFileIO::RandomAccessFileEntity> ptr =
             std::make_shared<OHOS::FileManagement::ModuleFileIO::RandomAccessFileEntity>();
@@ -360,6 +362,9 @@ std::tuple<int32_t, sptr<RandomAccessFileImpl>> FileFsImpl::CreateRandomAccessFi
     ptr->filePointer = 0;
     auto randomAccessFileImpl = FFIData::Create<RandomAccessFileImpl>(std::move(ptr));
     if (!randomAccessFileImpl) {
+        if (fd >= 0) {
+            close(fd);
+        }
         return {GetErrorCode(ENOMEM), nullptr};
     }
     return {SUCCESS_CODE, randomAccessFileImpl};
