@@ -25,6 +25,10 @@ ReadIteratorImpl::ReadIteratorImpl(std::shared_ptr<OHOS::FileManagement::ModuleF
 }
 std::tuple<int32_t, bool, char*> ReadIteratorImpl::Next()
 {
+    if (entity_ == nullptr) {
+        HILOGE("Failed to get reader iterator entity");
+        return {GetErrorCode(EINVAL), true, nullptr};
+    }
     Str *str = NextLine(entity_->iterator);
     if (str == nullptr) {
         if (entity_->offset != 0) {
@@ -37,12 +41,14 @@ std::tuple<int32_t, bool, char*> ReadIteratorImpl::Next()
     bool done = entity_->offset == 0;
     char* value = static_cast<char*>(malloc((str->len + 1) * sizeof(char)));
     if (value == nullptr) {
+        StrFree(str);
         return {GetErrorCode(ENOMEM), done, nullptr};
     }
     int ret = memcpy_s(value, str->len + 1, str->str, str->len + 1);
     if (ret != EOK) {
         free(value);
         value = nullptr;
+        StrFree(str);
         return { GetErrorCode(ENOMEM), done, value};
     }
     entity_->offset -= static_cast<int64_t>(str->len);

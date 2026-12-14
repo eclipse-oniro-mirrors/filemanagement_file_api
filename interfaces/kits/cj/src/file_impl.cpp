@@ -171,6 +171,8 @@ FileEntity* InstantiateFile(int fd, const std::string& pathOrUri, bool isUri)
     }
     FileEntity *fileEntity = new(std::nothrow) FileEntity();
     if (fileEntity == nullptr) {
+        LOGE("Failed to instantiate file entity.");
+        close(fd);
         return nullptr;
     }
     fileEntity->fd_.swap(fdg);
@@ -223,6 +225,7 @@ std::tuple<int32_t, sptr<FileEntity>> FileEntity::Open(const char* path, int64_t
         delete(fileEntity);
         fileEntity = nullptr;
         if (!fileUri) {
+            close(res);
             return {ENOMEM, nullptr};
         }
         return {SUCCESS_CODE, fileUri};
@@ -241,6 +244,7 @@ std::tuple<int32_t, sptr<FileEntity>> FileEntity::Open(const char* path, int64_t
     delete(file);
     file = nullptr;
     if (!filePath) {
+        close(ret);
         return {ENOMEM, nullptr};
     }
     return {SUCCESS_CODE, filePath};
