@@ -197,8 +197,12 @@ ARCHIVE_API OH_Archive_ErrCode OH_Archive_Reader_Close(OH_Archive_Reader_Ctx arc
         return OH_ARCHIVE_PARAM_ERROR;
     }
 
-    OH_Archive_ErrCode ret = OH_ARCHIVE_OK;
     HmArchiveReadInfo *archive = (HmArchiveReadInfo *)arc;
+    if (archive->fmtInfo == NULL) {
+        return OH_ARCHIVE_PARAM_ERROR;
+    }
+
+    OH_Archive_ErrCode ret = OH_ARCHIVE_OK;
     if (archive->fmtOps != NULL && archive->fmtOps->close != NULL) {
         ret = ConvertErrCode(archive->fmtOps->close(archive));
     }

@@ -688,3 +688,14 @@ TEST(ArchiveReadTest, ZipDecompressZeroByteZipExpectOpenFail)
     }
     SUCCEED(); // 不崩溃即通过：返回错误或空解压均可接受
 }
+
+TEST(ArchiveReadTest, ReaderDoubleCloseGuard)
+{
+    const char *inFile = "/data/test/default.zip";
+    OH_Archive_Reader_Ctx arc = OH_Archive_Reader_OpenFile(inFile);
+    ASSERT_NE(nullptr, arc);
+    OH_Archive_ErrCode ret = OH_Archive_Reader_Close(arc);
+    EXPECT_EQ(OH_ARCHIVE_OK, ret);
+    ret = OH_Archive_Reader_Close(arc);
+    EXPECT_EQ(OH_ARCHIVE_PARAM_ERROR, ret);
+}

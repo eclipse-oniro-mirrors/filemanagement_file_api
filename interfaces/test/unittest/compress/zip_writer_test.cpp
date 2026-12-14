@@ -252,3 +252,15 @@ TEST(ARCHIVE_ZIP_WRITER_TEST, test_archive_writer_zip_seek_tell_roundtrip_large)
     RemoveFileIfExist(src);
     RemoveFileIfExist(zip);
 }
+
+TEST(ARCHIVE_ZIP_WRITER_TEST, test_archive_writer_double_close_guard)
+{
+    const char *outfile = "/data/test/default.zip";
+    OH_Archive_Writer_Ctx ctx = OH_Archive_Writer_OpenFile(outfile,
+        OH_ARCHIVE_OPEN_MODE_CREATE, OH_ARCHIVE_FMT_ZIP);
+    ASSERT_NE(nullptr, ctx);
+    OH_Archive_ErrCode ret = OH_Archive_Writer_Close(ctx);
+    EXPECT_EQ(OH_ARCHIVE_OK, ret);
+    ret = OH_Archive_Writer_Close(ctx);
+    EXPECT_EQ(OH_ARCHIVE_PARAM_ERROR, ret);
+}
