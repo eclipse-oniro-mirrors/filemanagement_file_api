@@ -156,7 +156,7 @@ const string FS::StatInner::getCtimeNsSig = Builder::BuildSignatureDescriptor({}
 const string FS::StatInner::getLocation = Builder::BuildGetterName("location");
 const string FS::StatInner::getLocationSig = Builder::BuildSignatureDescriptor({}, FS::LocationType::classType);
 const string FS::StatInner::getBlocks = Builder::BuildGetterName("blocks");
-const string FS::StatInner::getBlocksSig = Builder::BuildSignatureDescriptor({}, BasicTypes::longType);
+const string FS::StatInner::getBlocksSig = Builder::BuildSignatureDescriptor({}, BoxedTypes::Long::classType);
 // FS::StreamInner
 const Type FS::StreamInner::classType = Builder::BuildClass("@ohos.file.fs.fileIo.StreamInner");
 const string FS::StreamInner::classDesc = FS::StreamInner::classType.Descriptor();
