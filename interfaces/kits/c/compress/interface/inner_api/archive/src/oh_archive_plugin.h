@@ -65,7 +65,9 @@ typedef struct {
 
 const HispeedArchivePlugin *GetHispeedArchivePluginHandle();
 
+#if defined(ARCHIVE_PLUGIN_TEST_HOOK)
 void ReleaseHispeedArchivePluginHandle();
+#endif
 
 #ifdef __cplusplus
 }
