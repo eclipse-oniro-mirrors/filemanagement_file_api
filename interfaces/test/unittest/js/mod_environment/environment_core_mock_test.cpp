@@ -225,7 +225,9 @@ HWTEST_F(EnvironmentCoreTest, EnvironmentCoreTest_DoGetUserDownloadDir_002, test
     EXPECT_FALSE(res.IsSuccess());
     auto err = res.GetError();
     EXPECT_EQ(err.GetErrNo(), 801);
-    EXPECT_EQ(err.GetErrMsg(), "Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported.");
+    EXPECT_EQ(err.GetErrMsg(),
+        "Capability not supported. Possible causes: 1. The hardware does not support the capability; "
+        "2. The chip does not support the capability; 3. A dependent service feature is not supported.");
 
     GTEST_LOG_(INFO) << "EnvironmentCoreTest-end EnvironmentCoreTest_DoGetUserDownloadDir_002";
 }
@@ -283,7 +285,9 @@ HWTEST_F(EnvironmentCoreTest, EnvironmentCoreTest_DoGetUserDesktopDir_002, testi
     EXPECT_FALSE(res.IsSuccess());
     auto err = res.GetError();
     EXPECT_EQ(err.GetErrNo(), 801);
-    EXPECT_EQ(err.GetErrMsg(), "Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported.");
+    EXPECT_EQ(err.GetErrMsg(),
+        "Capability not supported. Possible causes: 1. The hardware does not support the capability; "
+        "2. The chip does not support the capability; 3. A dependent service feature is not supported.");
 
     GTEST_LOG_(INFO) << "EnvironmentCoreTest-end EnvironmentCoreTest_DoGetUserDesktopDir_002";
 }
@@ -341,7 +345,9 @@ HWTEST_F(EnvironmentCoreTest, EnvironmentCoreTest_DoGetUserDocumentDir_002, test
     EXPECT_FALSE(res.IsSuccess());
     auto err = res.GetError();
     EXPECT_EQ(err.GetErrNo(), 801);
-    EXPECT_EQ(err.GetErrMsg(), "Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported.");
+    EXPECT_EQ(err.GetErrMsg(),
+        "Capability not supported. Possible causes: 1. The hardware does not support the capability; "
+        "2. The chip does not support the capability; 3. A dependent service feature is not supported.");
 
     GTEST_LOG_(INFO) << "EnvironmentCoreTest-end EnvironmentCoreTest_DoGetUserDocumentDir_002";
 }
@@ -402,7 +408,9 @@ HWTEST_F(EnvironmentCoreTest, EnvironmentCoreTest_DoGetExternalStorageDir_002, t
     EXPECT_FALSE(res.IsSuccess());
     auto err = res.GetError();
     EXPECT_EQ(err.GetErrNo(), 801);
-    EXPECT_EQ(err.GetErrMsg(), "Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported.");
+    EXPECT_EQ(err.GetErrMsg(),
+        "Capability not supported. Possible causes: 1. The hardware does not support the capability; "
+        "2. The chip does not support the capability; 3. A dependent service feature is not supported.");
 
     GTEST_LOG_(INFO) << "EnvironmentCoreTest-end EnvironmentCoreTest_DoGetExternalStorageDir_002";
 }
@@ -471,7 +479,8 @@ HWTEST_F(EnvironmentCoreTest, EnvironmentCoreTest_DoGetExternalStorageDir_004, t
     EXPECT_FALSE(res.IsSuccess());
     auto err = res.GetError();
     EXPECT_EQ(err.GetErrNo(), 201);
-    EXPECT_EQ(err.GetErrMsg(), "Permission verification failed. The application does not have the permission required to call the API.");
+    EXPECT_EQ(err.GetErrMsg(),
+        "Permission verification failed. The application does not have the permission required to call the API.");
 
     GTEST_LOG_(INFO) << "EnvironmentCoreTest-end EnvironmentCoreTest_DoGetExternalStorageDir_004";
 }
@@ -497,7 +506,9 @@ HWTEST_F(EnvironmentCoreTest, EnvironmentCoreTest_DoGetUserHomeDir_001, testing:
     EXPECT_FALSE(res.IsSuccess());
     auto err = res.GetError();
     EXPECT_EQ(err.GetErrNo(), 801);
-    EXPECT_EQ(err.GetErrMsg(), "Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported.");
+    EXPECT_EQ(err.GetErrMsg(),
+        "Capability not supported. Possible causes: 1. The hardware does not support the capability; "
+        "2. The chip does not support the capability; 3. A dependent service feature is not supported.");
 
     GTEST_LOG_(INFO) << "EnvironmentCoreTest-end EnvironmentCoreTest_DoGetUserHomeDir_001";
 }

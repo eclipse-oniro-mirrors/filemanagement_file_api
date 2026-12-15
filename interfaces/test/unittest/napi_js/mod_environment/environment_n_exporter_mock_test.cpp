@@ -153,7 +153,9 @@ HWTEST_F(
     EXPECT_EQ(res, nullptr);
     testing::Mock::VerifyAndClearExpectations(parameterMock.get());
     testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    libnMock->VerifyAndClearErr(801, "Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported.");
+    libnMock->VerifyAndClearErr(801,
+        "Capability not supported. Possible causes: 1. The hardware does not support the capability; "
+        "2. The chip does not support the capability; 3. A dependent service feature is not supported.");
 
     GTEST_LOG_(INFO) << "EnvironmentNExporterMockTest-end EnvironmentNExporterMockTest_GetUserDownloadDir_001";
 }
@@ -183,7 +185,9 @@ HWTEST_F(
     EXPECT_EQ(res, nullptr);
     testing::Mock::VerifyAndClearExpectations(parameterMock.get());
     testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    libnMock->VerifyAndClearErr(801, "Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported.");
+    libnMock->VerifyAndClearErr(801,
+        "Capability not supported. Possible causes: 1. The hardware does not support the capability; "
+        "2. The chip does not support the capability; 3. A dependent service feature is not supported.");
 
     GTEST_LOG_(INFO) << "EnvironmentNExporterMockTest-end EnvironmentNExporterMockTest_GetUserDesktopDir_001";
 }
@@ -213,7 +217,9 @@ HWTEST_F(
     EXPECT_EQ(res, nullptr);
     testing::Mock::VerifyAndClearExpectations(parameterMock.get());
     testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    libnMock->VerifyAndClearErr(801, "Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported.");
+    libnMock->VerifyAndClearErr(801,
+        "Capability not supported. Possible causes: 1. The hardware does not support the capability; "
+        "2. The chip does not support the capability; 3. A dependent service feature is not supported.");
 
     GTEST_LOG_(INFO) << "EnvironmentNExporterMockTest-end EnvironmentNExporterMockTest_GetUserDocumentDir_001";
 }
@@ -243,7 +249,9 @@ HWTEST_F(
     EXPECT_EQ(res, nullptr);
     testing::Mock::VerifyAndClearExpectations(parameterMock.get());
     testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    libnMock->VerifyAndClearErr(801, "Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported.");
+    libnMock->VerifyAndClearErr(801,
+        "Capability not supported. Possible causes: 1. The hardware does not support the capability; "
+        "2. The chip does not support the capability; 3. A dependent service feature is not supported.");
 
     GTEST_LOG_(INFO) << "EnvironmentNExporterMockTest-end EnvironmentNExporterMockTest_GetExternalStorageDir_001";
 }
@@ -319,7 +327,8 @@ HWTEST_F(
     testing::Mock::VerifyAndClearExpectations(tokenIdKitMock.get());
     testing::Mock::VerifyAndClearExpectations(accessTokenKitMock.get());
     testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    libnMock->VerifyAndClearErr(201, "Permission verification failed. The application does not have the permission required to call the API.");
+    libnMock->VerifyAndClearErr(201,
+        "Permission verification failed. The application does not have the permission required to call the API.");
 
     GTEST_LOG_(INFO) << "EnvironmentNExporterMockTest-end EnvironmentNExporterMockTest_GetExternalStorageDir_003";
 }
@@ -348,7 +357,9 @@ HWTEST_F(EnvironmentNExporterMockTest, EnvironmentNExporterMockTest_GetUserHomeD
     EXPECT_EQ(res, nullptr);
     testing::Mock::VerifyAndClearExpectations(parameterMock.get());
     testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    libnMock->VerifyAndClearErr(801, "Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported.");
+    libnMock->VerifyAndClearErr(801,
+        "Capability not supported. Possible causes: 1. The hardware does not support the capability; "
+        "2. The chip does not support the capability; 3. A dependent service feature is not supported.");
 
     GTEST_LOG_(INFO) << "EnvironmentNExporterMockTest-end EnvironmentNExporterMockTest_GetUserHomeDir_001";
 }
@@ -422,7 +433,8 @@ HWTEST_F(EnvironmentNExporterMockTest, EnvironmentNExporterMockTest_GetUserHomeD
     testing::Mock::VerifyAndClearExpectations(tokenIdKitMock.get());
     testing::Mock::VerifyAndClearExpectations(accessTokenKitMock.get());
     testing::Mock::VerifyAndClearExpectations(libnMock.get());
-    libnMock->VerifyAndClearErr(201, "Permission verification failed. The application does not have the permission required to call the API.");
+    libnMock->VerifyAndClearErr(201,
+        "Permission verification failed. The application does not have the permission required to call the API.");
 
     GTEST_LOG_(INFO) << "EnvironmentNExporterMockTest-end EnvironmentNExporterMockTest_GetUserHomeDir_003";
 }
