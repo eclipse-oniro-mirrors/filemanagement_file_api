@@ -294,15 +294,31 @@ ani_object StatAni::GetCtimeNs(ani_env *env, [[maybe_unused]] ani_object object)
     return ctimeNsObject;
 }
 
-ani_long StatAni::GetBlocks(ani_env *env, [[maybe_unused]] ani_object object)
+ani_object StatAni::GetBlocks(ani_env *env, [[maybe_unused]] ani_object object)
 {
     auto fsStat = StatWrapper::Unwrap(env, object);
     if (fsStat == nullptr) {
         ErrorHandler::Throw(env, UNKNOWN_ERR);
-        return -1;
+        return nullptr;
     }
 
-    return fsStat->GetBlocks();
+    auto &aniCache = AniCache::GetInstance();
+    auto [ret, cls] = aniCache.GetClass(env, BoxedTypes::Long::classDesc);
+    ani_method ctor;
+    if (ret == ANI_OK) {
+        tie(ret, ctor) = aniCache.GetMethod(
+            env, BoxedTypes::Long::classDesc, BoxedTypes::Long::ctorDesc, BoxedTypes::Long::ctorSig);
+    }
+    ani_object blocksObject = nullptr;
+    if (ret == ANI_OK) {
+        ret = env->Object_New(cls, ctor, &blocksObject, fsStat->GetBlocks());
+    }
+    if (ret != ANI_OK) {
+        HILOGE("Get blocks boxed failed, err: %{public}d", ret);
+        ErrorHandler::Throw(env, UNKNOWN_ERR);
+        return nullptr;
+    }
+    return blocksObject;
 }
 
 #if !defined(WIN_PLATFORM) && !defined(IOS_PLATFORM)
