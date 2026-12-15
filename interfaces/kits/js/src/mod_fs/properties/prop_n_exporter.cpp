@@ -448,16 +448,25 @@ static NError MkdirExec(const string &path, bool recursion, bool hasOption)
         }
         if (ret != -ENOENT) {
             HILOGE("Failed to check for illegal path or request for heap memory, ret: %{public}d", ret);
-            return NError(ret, "Mkdir failed, path is: " + AnonymizePath(path));
+            if (ret == -EACCES) {
+                return NError(ret, "Mkdir failed, path is: " + AnonymizePath(path));
+            }
+            return NError(ret);
         }
         if (::Mkdirs(path.c_str(), static_cast<MakeDirectionMode>(recursion)) < 0) {
             HILOGE("Failed to create directories, error: %{public}d", errno);
-            return NError(errno, "Mkdir failed, path is: " + AnonymizePath(path));
+            if (errno == ENOENT || errno == EACCES) {
+                return NError(errno, "Mkdir failed, path is: " + AnonymizePath(path));
+            }
+            return NError(errno);
         }
         ret = AccessCore(path, 0);
         if (ret) {
             HILOGE("Failed to verify the result of Mkdirs function, ret: %{public}d", ret);
-            return NError(ret, "Mkdir failed, path is: " + AnonymizePath(path));
+            if (ret == -ENOENT || ret == -EACCES) {
+                return NError(ret, "Mkdir failed, path is: " + AnonymizePath(path));
+            }
+            return NError(ret);
         }
         return NError(ERRNO_NOERR);
     }
@@ -465,7 +474,10 @@ static NError MkdirExec(const string &path, bool recursion, bool hasOption)
     int ret = MkdirCore(path);
     if (ret) {
         HILOGE("Failed to create directory with ret: %{public}d", ret);
-        return NError(ret, "Mkdir failed, path is: " + AnonymizePath(path));
+        if (ret == -ENOENT || ret == -EACCES) {
+            return NError(ret, "Mkdir failed, path is: " + AnonymizePath(path));
+        }
+        return NError(ret);
     }
     return NError(ERRNO_NOERR);
 }
