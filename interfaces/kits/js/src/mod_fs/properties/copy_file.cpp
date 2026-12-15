@@ -48,12 +48,9 @@ static NError IsAllPath(FileInfo& srcFile, FileInfo& destFile)
                 "1.A directory with the same name as the target file already exists in the target path. "
                 "2.Invalid source file type 3.Unsupported filesystem metadata operations.");
         } else {
-            if (errCode.value() == ENOENT || errCode.value() == EACCES) {
-                return NError(errCode.value(), "CopyFile failed. SrcPath is: " +
-                    AnonymizePath(srcFile.path.get()) + ", DestPath is: " +
-                    AnonymizePath(destFile.path.get()));
-            }
-            return NError(errCode.value());
+            return NError(errCode.value(), "CopyFile failed. SrcPath is: " +
+                AnonymizePath(srcFile.path.get()) + ", DestPath is: " +
+                AnonymizePath(destFile.path.get()));
         }
     }
 #else
@@ -67,12 +64,9 @@ static NError IsAllPath(FileInfo& srcFile, FileInfo& destFile)
                              UV_FS_COPYFILE_FICLONE, nullptr);
     if (ret < 0) {
         HILOGE("Failed to copy file when all parameters are paths");
-        if (ret == -ENOENT || ret == -EACCES) {
-            return NError(ret, "CopyFile failed. SrcPath is: " +
-                AnonymizePath(srcFile.path.get()) + ", DestPath is: " +
-                AnonymizePath(destFile.path.get()));
-        }
-        return NError(ret);
+        return NError(ret, "CopyFile failed. SrcPath is: " +
+            AnonymizePath(srcFile.path.get()) + ", DestPath is: " +
+            AnonymizePath(destFile.path.get()));
     }
 #endif
     return NError(ERRNO_NOERR);
@@ -144,10 +138,7 @@ static NError OpenCore(FileInfo& fileInfo, const int flags, const int mode)
     int ret = uv_fs_open(nullptr, open_req.get(), fileInfo.path.get(), flags, mode, nullptr);
     if (ret < 0) {
         HILOGE("Failed to open srcFile with ret: %{public}d", ret);
-        if (ret == -ENOENT || ret == -EACCES) {
-            return NError(ret, "CopyFile failed, path is: " + AnonymizePath(fileInfo.path.get()));
-        }
-        return NError(ret);
+        return NError(ret, "CopyFile failed, path is: " + AnonymizePath(fileInfo.path.get()));
     }
     fileInfo.fdg = CreateUniquePtr<DistributedFS::FDGuard>(ret, true);
     if (fileInfo.fdg == nullptr) {
