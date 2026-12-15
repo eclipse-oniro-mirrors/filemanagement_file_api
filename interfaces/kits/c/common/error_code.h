@@ -24,11 +24,11 @@ extern "C" {
 #endif /* End of #ifdef __cplusplus */
 
 enum ErrorCode {
-    /** @error Permission verification failed. */
+    /** @error Permission verification failed. The application does not have the permission required to call the API. */
     PERMISSION_ERROR = 201,
-    /** @error Invalid input parameter, pointer is null. */
+    /** @error Parameter error. Possible causes: 1. Mandatory parameters are left unspecified; 2. Incorrect parameter types; 3. Parameter verification failed. */
     PARAMETER_ERROR = 401,
-    /** @error Device not supported. */
+    /** @error Capability not supported. Possible causes: 1. The hardware does not support the capability; 2. The chip does not support the capability; 3. A dependent service feature is not supported. */
     DEVICE_NOT_SUPPORTED = 801,
     /** @error Operation not permitted. */
     E_PERM = 13900001,
