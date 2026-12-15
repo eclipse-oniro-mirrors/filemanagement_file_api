@@ -1006,7 +1006,7 @@ ohos_shared_library("ani_file_hash") {
 
 generate_static_abc("ohos_file_hash_abc") {
   base_url = "./src/mod_hash/ani/ets"
-  files = [ "./src/mod_hash/ani/ets/@ohos.file.hash.ets" ]
+  files = [ "./src/mod_hash/ani/ets/@ohos.file.hash.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/ohos_file_hash_abc.abc"
 }
@@ -1073,7 +1073,7 @@ ohos_shared_library("ani_file_securitylabel") {
 
 generate_static_abc("ohos_file_securityLabel_abc") {
   base_url = "./src/mod_securitylabel/ani/ets"
-  files = [ "./src/mod_securitylabel/ani/ets/@ohos.file.securityLabel.ets" ]
+  files = [ "./src/mod_securitylabel/ani/ets/@ohos.file.securityLabel.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/ohos_file_securityLabel_abc.abc"
 }
@@ -1147,7 +1147,7 @@ ohos_shared_library("ani_file_environment") {
 
 generate_static_abc("ohos_file_environment_abc") {
   base_url = "./src/mod_environment/ani/ets"
-  files = [ "./src/mod_environment/ani/ets/@ohos.file.environment.ets" ]
+  files = [ "./src/mod_environment/ani/ets/@ohos.file.environment.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/ohos_file_environment_abc.abc"
 }
@@ -1226,7 +1226,7 @@ ohos_shared_library("ani_file_statvfs") {
 
 generate_static_abc("ohos_file_statvfs_abc") {
   base_url = "./src/mod_statvfs/ani/ets"
-  files = [ "./src/mod_statvfs/ani/ets/@ohos.file.statvfs.ets" ]
+  files = [ "./src/mod_statvfs/ani/ets/@ohos.file.statvfs.ats" ]
   is_boot_abc = "True"
   device_dst_file = "/system/framework/ohos_file_statvfs_abc.abc"
 }
