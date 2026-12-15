@@ -177,8 +177,12 @@ ARCHIVE_API OH_Archive_ErrCode OH_Archive_Writer_Add(OH_Archive_Writer_Ctx arc,
 ARCHIVE_API OH_Archive_ErrCode OH_Archive_Writer_Close(OH_Archive_Writer_Ctx arc)
 {
     OH_Archive_ErrCode ret = OH_ARCHIVE_OK;
-     
+
     if (arc == NULL) {
+        return OH_ARCHIVE_PARAM_ERROR;
+    }
+
+    if (arc->fmtInfo == NULL) {
         return OH_ARCHIVE_PARAM_ERROR;
     }
 

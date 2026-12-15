@@ -951,6 +951,7 @@ LOCAL int ZipReaderClose(HmArchiveReadInfo *archive)
         reader->resource.baseStream = NULL;
     }
     ZipReaderDestroy(&reader);
+    archive->fmtInfo = NULL;
 
     return ret;
 }
