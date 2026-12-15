@@ -19,6 +19,7 @@
 #include <cstring>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <securec.h>
 #include <sys/prctl.h>
 
 #include "libn_mock.h"
@@ -628,7 +629,8 @@ HWTEST_F(PropNExporterMockTest, PropNExporterMockTest_MkdirSync_001, TestSize.Le
     tuple<bool, unique_ptr<char[]>, size_t> pathResult = { true,
         [testPath]() -> unique_ptr<char[]> {
             auto ptr = make_unique<char[]>(strlen(testPath) + 1);
-            memcpy(ptr.get(), testPath, strlen(testPath) + 1);
+            auto ret = strncpy_s(ptr.get(), strlen(testPath) + 1, testPath, strlen(testPath));
+            EXPECT_EQ(ret, EOK);
             return ptr;
         }(),
         strlen(testPath) };
@@ -672,7 +674,8 @@ HWTEST_F(PropNExporterMockTest, PropNExporterMockTest_MkdirSync_002, TestSize.Le
     tuple<bool, unique_ptr<char[]>, size_t> pathResult = { true,
         [testPath]() -> unique_ptr<char[]> {
             auto ptr = make_unique<char[]>(strlen(testPath) + 1);
-            memcpy(ptr.get(), testPath, strlen(testPath) + 1);
+            auto ret = strncpy_s(ptr.get(), strlen(testPath) + 1, testPath, strlen(testPath));
+            EXPECT_EQ(ret, EOK);
             return ptr;
         }(),
         strlen(testPath) };
