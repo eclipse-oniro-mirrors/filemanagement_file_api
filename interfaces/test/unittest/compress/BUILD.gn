@@ -97,6 +97,8 @@ common_compress_test_props = {
     "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/src",
     "${file_api_path}/interfaces/kits/c/compress/interface/inner_api/archive/include",
     "${file_api_path}/interfaces/kits/c/compress/frameworks",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/stream",
+    "${file_api_path}/interfaces/kits/c/compress/frameworks/stream/compress",
   ]
 
   deps = [

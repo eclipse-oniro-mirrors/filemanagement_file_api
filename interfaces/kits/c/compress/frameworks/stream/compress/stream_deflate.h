@@ -18,6 +18,18 @@
 #include "stream.h"
 #include "zlib.h"
 #include "archive_macros.h"
+typedef struct {
+    struct Stream stream;
+    z_stream zstream;
+    unsigned char buf[ZIP_BUF_INTERNAL];
+    int mode;
+    int64_t len;
+    int level;
+    int method;
+    int windowBits;
+    int memLevel;
+    int strategy;
+} DeflateStream;
 
 #ifdef __cplusplus
 extern "C" {

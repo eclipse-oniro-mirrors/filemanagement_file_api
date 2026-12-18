@@ -183,10 +183,6 @@ ARCHIVE_API OH_Archive_ErrCode OH_Archive_Writer_Close(OH_Archive_Writer_Ctx arc
         return OH_ARCHIVE_PARAM_ERROR;
     }
 
-    if (arc->fmtInfo == NULL) {
-        return OH_ARCHIVE_PARAM_ERROR;
-    }
-
     if (arc->fmtOps != NULL && arc->fmtOps->close != NULL) {
         ret = WriteConvertErrCode(arc->fmtOps->close(arc));
     }

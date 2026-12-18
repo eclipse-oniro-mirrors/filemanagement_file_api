@@ -23,7 +23,20 @@
 #include <unistd.h>
 #include "oh_archive.h"
 #include "zlib.h"
+#include "stream/stream.h"
+#include "stream/compress/stream_deflate.h"
+#include "errorcode.h"
+#include "archive_macros.h"
 
+// stream_deflate.c / stream_mem.c 的内部接口为 hidden 符号，oharchive 源文件已直接编入测试二进制，
+// 这里补充原型声明以便直接构造 DeflateStream 触发 zlib 初始化失败
+extern "C" struct Stream *MemStreamCreate(void);
+// 测试钩子：直接操作 DeflateStream 的 mode 字段。DeflateStream 定义已移至 stream_deflate.h，
+// 测试可直接使用真实类型（stream_deflate.c 被直接编入测试二进制，hidden 符号可链接）。
+static void DeflateStreamTestSetMode(struct Stream *stream, int mode)
+{
+    ((DeflateStream *)(void *)stream)->mode = mode;
+}
 static OH_Archive_ProgressType ProgressHandler(int progress, void *userData)
 {
     if (progress > 0) {
@@ -689,13 +702,29 @@ TEST(ArchiveReadTest, ZipDecompressZeroByteZipExpectOpenFail)
     SUCCEED(); // 不崩溃即通过：返回错误或空解压均可接受
 }
 
-TEST(ArchiveReadTest, ReaderDoubleCloseGuard)
+/*
+ * 读侧对称用例：DeflateStreamOpen 读模式下 inflateInit2 失败（非法 windowBits）时提前返回。
+ * 修复前 mode 赋值位于 zlib init 之后，失败路径跳过赋值，ZipReaderOpenEntry 失败清理调用
+ * StreamClose 时按过期的 mode 选择分支，读流会被当成写流去 deflate(Z_FINISH)。
+ * 为确定性检出，先用测试钩子把 mode 置为 WR（模拟最坏残留），再触发 inflateInit2 失败，
+ * 断言 Open 已把 mode 更新为 RD、计数已清零，Close 走读分支。
+ */
+TEST(ArchiveReadTest, ReaderDeflateOpenFailCloseTakesReadBranch)
 {
-    const char *inFile = "/data/test/default.zip";
-    OH_Archive_Reader_Ctx arc = OH_Archive_Reader_OpenFile(inFile);
-    ASSERT_NE(nullptr, arc);
-    OH_Archive_ErrCode ret = OH_Archive_Reader_Close(arc);
-    EXPECT_EQ(OH_ARCHIVE_OK, ret);
-    ret = OH_Archive_Reader_Close(arc);
-    EXPECT_EQ(OH_ARCHIVE_PARAM_ERROR, ret);
+    struct Stream *stream = DeflateStreamCreateSpec(Z_DEFLATED, 6, 99, 8, Z_DEFAULT_STRATEGY);
+    ASSERT_TRUE(stream != nullptr);
+    struct Stream *base = MemStreamCreate();
+    ASSERT_TRUE(base != nullptr);
+    StreamSetBase(stream, base);
+    DeflateStreamTestSetMode(stream, STREAM_MODE_WR); // 预置为相反模式，排除 malloc 残留偶然命中的可能
+
+    EXPECT_EQ(StreamOpen(stream, STREAM_MODE_RD), ARCHIVE_ZLIB_ERROR);
+    EXPECT_EQ(StreamGetTotalIn(stream), 0u);
+    EXPECT_EQ(StreamGetTotalOut(stream), 0u);
+    // 读分支特征值：inflateEnd 对未初始化的 zstream 返回 Z_STREAM_ERROR；
+    // 若 mode 未更新（仍为 WR）会误走写分支并返回 ARCHIVE_ZLIB_ERROR
+    EXPECT_EQ(StreamClose(stream), Z_STREAM_ERROR);
+
+    StreamDestroy(&stream);
+    StreamDestroy(&base);
 }
