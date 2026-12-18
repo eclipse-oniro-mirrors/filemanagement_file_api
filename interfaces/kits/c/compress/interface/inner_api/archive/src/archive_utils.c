@@ -27,7 +27,8 @@
 #include "archive_inner.h"
 #include "file/stream_file.h"
 
-#define MKDIR(dir) mkdir(dir, 0755)
+#define MKDIR_DEFAULT_MODE (0777) /* 0777会被进程 umask 收敛为最终目录权限 */
+#define MKDIR(dir) mkdir((dir), MKDIR_DEFAULT_MODE)
 #define PATH_SEPARATOR '/'
 #define MAX_RENAME_COUNT 1000
 

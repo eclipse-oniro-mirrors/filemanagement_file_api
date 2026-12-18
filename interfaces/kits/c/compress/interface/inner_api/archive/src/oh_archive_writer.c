@@ -141,6 +141,7 @@ ARCHIVE_API OH_Archive_ErrCode OH_Archive_Writer_SetCompressMethod(OH_Archive_Wr
         return OH_ARCHIVE_PARAM_ERROR;
     }
     arc->method = method;
+    arc->level = compressLevel;
     return OH_ARCHIVE_OK;
 }
 

@@ -940,12 +940,12 @@ static void GetprefixOfInput(const char *input, char *prefix)
     if (len > ZIP_FILE_NAME_LEN_MAX || lastSlashIndex < 0) {
         prefix[0] = '\0';
         if (strcmp(input, ".") == 0) {
-            if (EOK != strncpy_s(prefix, ZIP_FILE_NAME_LEN_MAX, "./", strlen("./"))) {
+            if (EOK != strncpy_s(prefix, ZIP_FILE_NAME_LEN_MAX + 1, "./", strlen("./"))) {
                 prefix[0] = '\0';
                 return;
             }
         } else if (strcmp(input, "..") == 0) {
-            if (EOK != strncpy_s(prefix, ZIP_FILE_NAME_LEN_MAX, "../", strlen("../"))) {
+            if (EOK != strncpy_s(prefix, ZIP_FILE_NAME_LEN_MAX + 1, "../", strlen("../"))) {
                 prefix[0] = '\0';
                 return;
             }
@@ -953,7 +953,7 @@ static void GetprefixOfInput(const char *input, char *prefix)
         return;
     }
 
-    if (EOK != strncpy_s(prefix, ZIP_FILE_NAME_LEN_MAX, input, lastSlashIndex + 1)) {
+    if (EOK != strncpy_s(prefix, ZIP_FILE_NAME_LEN_MAX + 1, input, lastSlashIndex + 1)) {
         prefix[0] = '\0';
         return;
     }
