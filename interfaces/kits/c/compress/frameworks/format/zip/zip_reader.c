@@ -313,23 +313,20 @@ LOCAL int ZipReaderProcessCentralDirHeader(struct ZipReader *reader, uint64_t of
     return ARCHIVE_OK;
 }
 
-LOCAL int ZipReaderConvertFileNameEncoding(struct ZipReader *reader, uint16_t fileNameLen)
+LOCAL int ZipReaderConvertFileNameEncoding(struct ZipReader *reader)
 {
     if (IsUTF8Str(reader->context.entryInfo.entryName)) {
         return ARCHIVE_OK;
     }
-    uint16_t utf8NameSize = fileNameLen * 4 + 1; // 假设每个字符最多转换为4个字节，+1为结束符
-    utf8NameSize = utf8NameSize > ZIP_FILE_NAME_LEN_MAX ? ZIP_FILE_NAME_LEN_MAX : utf8NameSize;
     char *utf8Name = ConvertStrGBKToUTF8((const char *)(reader->context.entryInfo.entryName));
     if (utf8Name) {
-        int ret = strncpy_s(reader->context.entryInfo.entryName,  utf8NameSize, utf8Name, strlen(utf8Name));
+        int ret = strncpy_s(reader->context.entryInfo.entryName, sizeof(reader->context.entryInfo.entryName),           
+                            utf8Name, strlen(utf8Name));
         free(utf8Name);
         if (ret != EOK) {
             return ARCHIVE_INTERNAL_ERROR;
         }
-        reader->context.entryInfo.entryName[utf8NameSize] = '\0';
     }
-
     return ARCHIVE_OK;
 }
 
@@ -384,7 +381,7 @@ LOCAL int ZipReaderGoToCentralDirHeader(struct ZipReader *reader, uint64_t offse
     RETURN_IF_FAIL(ret);
     if (!reader->context.entryInfo.useUnicodePath &&
         (GETV(reader->context.centralDirHeader.flag) & ZIP_FLAG_UTF8) == 0) {
-            ret = ZipReaderConvertFileNameEncoding(reader, fileNameLen);
+            ret = ZipReaderConvertFileNameEncoding(reader);
             RETURN_IF_FAIL(ret);
         }
     ZipReaderConvertPathSlash(reader);
