@@ -16,6 +16,9 @@
 #ifndef OHOS_FILE_FS_STREAM_IMPL_H
 #define OHOS_FILE_FS_STREAM_IMPL_H
 
+#include <memory>
+#include <mutex>
+
 #include "ffi_remote_data.h"
 #include "cj_common_ffi.h"
 #include "macro.h"
@@ -43,9 +46,10 @@ public:
 
     std::tuple<int, int64_t> Write(void* buffer, int64_t length, int64_t offset, const std::string& encode);
 
-    std::shared_ptr<FILE> GetRealFp() { return fp_; }
+    std::shared_ptr<FILE> GetRealFp();
 
 private:
+    std::mutex streamMutex_;
     std::shared_ptr<FILE> fp_;
 };
 

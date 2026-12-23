@@ -27,6 +27,7 @@ namespace FileFs {
 
 int StreamImpl::Close()
 {
+    std::lock_guard<std::mutex> lock(streamMutex_);
     if (!fp_) {
         LOGE("close false, fp is null");
         return GetErrorCode(EIO);
@@ -37,6 +38,7 @@ int StreamImpl::Close()
 
 int StreamImpl::Flush()
 {
+    std::lock_guard<std::mutex> lock(streamMutex_);
     if (!fp_) {
         LOGE("flush false, fp is null");
         return GetErrorCode(EIO);
@@ -47,6 +49,12 @@ int StreamImpl::Flush()
         return GetErrorCode(errno);
     }
     return SUCCESS_CODE;
+}
+
+std::shared_ptr<FILE> StreamImpl::GetRealFp()
+{
+    std::lock_guard<std::mutex> lock(streamMutex_);
+    return fp_;
 }
 
 tuple<int, int64_t> ReadImpl(std::unique_ptr<char[]> &buf, size_t len, FILE* filp, uint8_t* buffer)
@@ -67,13 +75,13 @@ tuple<int, int64_t> ReadImpl(std::unique_ptr<char[]> &buf, size_t len, FILE* fil
 
 tuple<int, int64_t> StreamImpl::ReadCur(uint8_t* buffer, size_t buLen, int64_t length)
 {
-    if (!fp_) {
+    std::lock_guard<std::mutex> lock(streamMutex_);
+    std::shared_ptr<FILE> filpOwner = fp_;
+    if (!filpOwner) {
         LOGE("Stream may have been closed");
         return {GetErrorCode(EIO), 0};
     }
-
-    FILE *filp = nullptr;
-    filp = fp_.get();
+    FILE *filp = filpOwner.get();
 
     auto [state, buf, len, offsetResult] = GetReadArg(static_cast<size_t>(buLen), length, 0.0);
     if (state != SUCCESS_CODE) {
@@ -86,13 +94,13 @@ tuple<int, int64_t> StreamImpl::ReadCur(uint8_t* buffer, size_t buLen, int64_t l
 
 tuple<int, int64_t> StreamImpl::Read(uint8_t* buffer, size_t buLen, int64_t length, int64_t offset)
 {
-    if (!fp_) {
+    std::lock_guard<std::mutex> lock(streamMutex_);
+    std::shared_ptr<FILE> filpOwner = fp_;
+    if (!filpOwner) {
         LOGE("Stream may have been closed");
         return {GetErrorCode(EIO), 0};
     }
-
-    FILE *filp = nullptr;
-    filp = fp_.get();
+    FILE *filp = filpOwner.get();
 
     auto [state, buf, len, offsetResult] = GetReadArg(static_cast<size_t>(buLen), length, offset);
     if (state != SUCCESS_CODE) {
@@ -112,12 +120,13 @@ tuple<int, int64_t> StreamImpl::Read(uint8_t* buffer, size_t buLen, int64_t leng
 
 tuple<int, int64_t> StreamImpl::WriteCur(void* buffer, int64_t length, const std::string& encode)
 {
-    if (!fp_) {
+    std::lock_guard<std::mutex> lock(streamMutex_);
+    std::shared_ptr<FILE> filpOwner = fp_;
+    if (!filpOwner) {
         LOGE("Stream may have been closed");
         return {GetErrorCode(EIO), 0};
     }
-    FILE *filp = nullptr;
-    filp = fp_.get();
+    FILE *filp = filpOwner.get();
 
     auto [state, buf, len, offsetResult] =
         CommonFunc::GetWriteArg(buffer, length, 0, encode);
@@ -136,12 +145,13 @@ tuple<int, int64_t> StreamImpl::WriteCur(void* buffer, int64_t length, const std
 
 tuple<int, int64_t> StreamImpl::Write(void* buffer, int64_t length, int64_t offset, const std::string& encode)
 {
-    if (!fp_) {
+    std::lock_guard<std::mutex> lock(streamMutex_);
+    std::shared_ptr<FILE> filpOwner = fp_;
+    if (!filpOwner) {
         LOGE("Stream may have been closed");
         return {GetErrorCode(EIO), 0};
     }
-    FILE *filp = nullptr;
-    filp = fp_.get();
+    FILE *filp = filpOwner.get();
 
     auto [state, buf, len, offsetResult] =
         CommonFunc::GetWriteArg(buffer, length, offset, encode);

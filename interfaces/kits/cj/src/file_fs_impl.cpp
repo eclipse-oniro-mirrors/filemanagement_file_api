@@ -16,6 +16,7 @@
 #include "file_fs_impl.h"
 #include "utils.h"
 #if !defined(WIN_PLATFORM) && !defined(IOS_PLATFORM)
+#include <unistd.h>
 #include <sys/xattr.h>
 
 #include "bundle_mgr_proxy.h"
@@ -293,9 +294,15 @@ std::tuple<int32_t, sptr<StreamImpl>> FileFsImpl::FdopenStream(int32_t fd, std::
         LOGE("Invalid fd");
         return {GetErrorCode(EINVAL), nullptr};
     }
-    unique_ptr<FILE, decltype(&fclose)> fp = { fdopen(fd, mode.c_str()), fclose };
+    int dupFd = dup(fd);
+    if (dupFd < 0) {
+        LOGE("Failed to dup fd, errno: %{public}d", errno);
+        return {GetErrorCode(errno), nullptr};
+    }
+    unique_ptr<FILE, decltype(&fclose)> fp = { fdopen(dupFd, mode.c_str()), fclose };
     if (!fp) {
-        LOGE("Failed to fdopen file by fd:%{public}d", fd);
+        LOGE("Failed to fdopen file by fd:%{public}d", dupFd);
+        close(dupFd);
         return {GetErrorCode(errno), nullptr};
     }
     auto nativeStream = FFIData::Create<StreamImpl>(std::move(fp));
