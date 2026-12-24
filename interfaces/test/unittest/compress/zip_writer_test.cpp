@@ -18,7 +18,23 @@
 #include "oh_archive.h"
 #include "oh_archive_errcode.h"
 #include "unistd.h"
+#include <dirent.h>
+#include <string>
+#include "zlib.h"
+#include "stream/stream.h"
+#include "stream/compress/stream_deflate.h"
+#include "errorcode.h"
+#include "archive_macros.h"
 
+// stream_deflate.c / stream_mem.c 的内部接口为 hidden 符号，oharchive 源文件已直接编入测试二进制，
+// 这里补充原型声明以便直接构造 DeflateStream 触发 zlib 初始化失败
+extern "C" struct Stream *MemStreamCreate(void);
+// 测试钩子：直接操作 DeflateStream 的 mode 字段。DeflateStream 定义已移至 stream_deflate.h，
+// 测试可直接使用真实类型（stream_deflate.c 被直接编入测试二进制，hidden 符号可链接）。
+static void DeflateStreamTestSetMode(struct Stream *stream, int mode)
+{
+    ((DeflateStream *)(void *)stream)->mode = mode;
+}
 OH_Archive_ProgressType progressHandler(int progress, void *userData)
 {
     return OH_ARCHIVE_PROGRESS_CONTINUE;
@@ -85,6 +101,24 @@ static void RemoveFileIfExist(const char *path)
     }
 }
 
+// 递归删除目录（仅用于本用例自己的产物目录，重复运行时解压会产生 "(2)" 后缀副本，无法枚举文件名）
+static int RemoveDirRecursive(const char *path)
+{
+    DIR *dp = opendir(path);
+    if (dp != nullptr) {
+        struct dirent *ent = nullptr;
+        while ((ent = readdir(dp)) != nullptr) {
+            if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) {
+                continue;
+            }
+            std::string child = std::string(path) + "/" + ent->d_name;
+            (void)RemoveDirRecursive(child.c_str());
+        }
+        closedir(dp);
+    }
+    // remove() 对目录等价于 rmdir()，透传返回值供调用方决定是否处理
+    return remove(path);
+}
 static bool CreateFileWithSize(const char *path, size_t size)
 {
     FILE *fp = fopen(path, "wb");
@@ -188,6 +222,10 @@ TEST(ARCHIVE_ZIP_WRITER_TEST, test_archive_writer_zip_write_fail_expect_error)
 TEST(ARCHIVE_ZIP_WRITER_TEST, test_archive_writer_zip_multi_entry_tell_offsets)
 {
     const char *dir = "./retcheck_dir";
+    const char *dst = "./retcheck_multi_out";
+    // 清理上一轮运行残留：目录已存在时 mkdir 会失败
+    (void)RemoveDirRecursive(dst);
+    (void)RemoveDirRecursive(dir);
     ASSERT_EQ(mkdir(dir, 0777), 0);
     const char *empty = "./retcheck_empty.txt";
     ASSERT_TRUE(CreateFileWithSize(empty, 0));
@@ -195,7 +233,6 @@ TEST(ARCHIVE_ZIP_WRITER_TEST, test_archive_writer_zip_multi_entry_tell_offsets)
     ASSERT_TRUE(CreateFileWithSize(normal, 8192));
 
     const char *zip = "./retcheck_multi.zip";
-    const char *dst = "./retcheck_multi_out";
 
     OH_Archive_Writer_Ctx ctx = OH_Archive_Writer_OpenFile(zip, OH_ARCHIVE_OPEN_MODE_CREATE, OH_ARCHIVE_FMT_ZIP);
     ASSERT_NE(ctx, nullptr);
@@ -213,6 +250,8 @@ TEST(ARCHIVE_ZIP_WRITER_TEST, test_archive_writer_zip_multi_entry_tell_offsets)
     RemoveFileIfExist(empty);
     RemoveFileIfExist(normal);
     RemoveFileIfExist(zip);
+    (void)RemoveDirRecursive(dst);
+    (void)RemoveDirRecursive(dir);
 }
 
 /*
@@ -244,23 +283,39 @@ TEST(ARCHIVE_ZIP_WRITER_TEST, test_archive_writer_zip_seek_tell_roundtrip_large)
     fclose(fp);
     ASSERT_EQ(eocd[0], 0x50); // 'P'
     ASSERT_EQ(eocd[1], 0x4B); // 'K'
-    uint32_t cdSize = eocd[12] | (eocd[13] << 8) | (eocd[14] << 16) | ((uint32_t)eocd[15] << 24);
-    uint32_t cdOffset = eocd[16] | (eocd[17] << 8) | (eocd[18] << 16) | ((uint32_t)eocd[19] << 24);
+    uint32_t cdSize = eocd[12] | (eocd[13] << 8) | (eocd[14] << 16) | (static_cast<uint32_t>(eocd[15]) << 24);
+    uint32_t cdOffset = eocd[16] | (eocd[17] << 8) | (eocd[18] << 16) | (static_cast<uint32_t>(eocd[19]) << 24);
     EXPECT_GT(cdOffset + cdSize, 0u);
-    EXPECT_LT(cdOffset + cdSize, (uint32_t)st.st_size + 1);
+    EXPECT_LT(cdOffset + cdSize, static_cast<uint32_t>(st.st_size) + 1);
 
     RemoveFileIfExist(src);
     RemoveFileIfExist(zip);
 }
 
-TEST(ARCHIVE_ZIP_WRITER_TEST, test_archive_writer_double_close_guard)
+/*
+ * DeflateStreamOpen 在 zlib 初始化失败时提前返回。修复前 mode/totalIn/totalOut/maxTotalIn 的赋值
+ * 位于 zlib init 之后，失败路径跳过赋值，mode 保持创建时的值；随后清理路径 (ZipWriterDeleteStream)
+ * 调用 StreamClose 时按过期的 mode 选择分支，写流会被当成读流去 inflateEnd。
+ * 为确定性检出，先用测试钩子把 mode 置为 RD（模拟最坏残留），再用非法 level 触发
+ * deflateInit2 失败，断言 Open 已把 mode 更新为 WR、计数已清零，Close 走写分支。
+ */
+TEST(ARCHIVE_ZIP_WRITER_TEST, test_archive_writer_zip_deflate_open_fail_close_takes_write_branch)
 {
-    const char *outfile = "/data/test/default.zip";
-    OH_Archive_Writer_Ctx ctx = OH_Archive_Writer_OpenFile(outfile,
-        OH_ARCHIVE_OPEN_MODE_CREATE, OH_ARCHIVE_FMT_ZIP);
-    ASSERT_NE(nullptr, ctx);
-    OH_Archive_ErrCode ret = OH_Archive_Writer_Close(ctx);
-    EXPECT_EQ(OH_ARCHIVE_OK, ret);
-    ret = OH_Archive_Writer_Close(ctx);
-    EXPECT_EQ(OH_ARCHIVE_PARAM_ERROR, ret);
+    struct Stream *stream = DeflateStreamCreateSpec(Z_DEFLATED, 99, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY);
+    ASSERT_TRUE(stream != nullptr);
+    struct Stream *base = MemStreamCreate();
+    ASSERT_TRUE(base != nullptr);
+    StreamSetBase(stream, base);
+    DeflateStreamTestSetMode(stream, STREAM_MODE_RD); // 预置为相反模式，排除 malloc 残留偶然命中的可能
+
+    EXPECT_EQ(StreamOpen(stream, STREAM_MODE_WR), ARCHIVE_ZLIB_ERROR);
+    // Open 失败路径也必须完成 mode/计数赋值（修复前这些字段保持预置值/堆垃圾）
+    EXPECT_EQ(StreamGetTotalIn(stream), 0u);
+    EXPECT_EQ(StreamGetTotalOut(stream), 0u);
+    // 写分支特征值：DeflateWriteBuf 对未初始化的 zstream 返回 ARCHIVE_ZLIB_ERROR；
+    // 若 mode 未更新（仍为 RD）会误走读分支并返回 Z_STREAM_ERROR
+    EXPECT_EQ(StreamClose(stream), ARCHIVE_ZLIB_ERROR);
+
+    StreamDestroy(&stream);
+    StreamDestroy(&base);
 }

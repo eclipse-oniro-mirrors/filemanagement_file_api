@@ -23,18 +23,6 @@
 #define DEFLATE_DEF_COMPRESS_LEVEL 6
 #define DEFLATE_DEF_MEM_LEVEL 8
 
-typedef struct {
-    struct Stream stream;
-    z_stream zstream;
-    unsigned char buf[ZIP_BUF_INTERNAL];
-    int mode;
-    int64_t len;
-    int level;
-    int method;
-    int windowBits;
-    int memLevel;
-    int strategy;
-} DeflateStream;
 
 ARCHIVE_IMPL z_stream *DeflateGetZStream(struct Stream *stream)
 {
@@ -47,6 +35,12 @@ LOCAL int DeflateStreamOpen(struct Stream *stream, int mode)
     int ret;
     DeflateStream *deflateStream = (DeflateStream *)(void *)stream;
     RETURN_IF_MAGIC_ERR(stream, STREAM_MAGIC_DEFLATE);
+    // bring the stream to a consistent state BEFORE any zlib call: Close() and
+    // the caller's failure cleanup read these even when the init below fails
+    deflateStream->mode = mode;
+    deflateStream->stream.totalIn = 0;
+    deflateStream->stream.totalOut = 0;
+    deflateStream->stream.maxTotalIn = 0;
     if ((unsigned)mode & STREAM_MODE_WR) {
         deflateStream->zstream.next_in = NULL;
         deflateStream->zstream.avail_in = 0;
@@ -63,10 +57,6 @@ LOCAL int DeflateStreamOpen(struct Stream *stream, int mode)
             return ARCHIVE_ZLIB_ERROR;
         }
     }
-    deflateStream->mode = mode;
-    deflateStream->stream.totalIn = 0;
-    deflateStream->stream.totalOut = 0;
-    deflateStream->stream.maxTotalIn = 0;
     return ARCHIVE_OK;
 }
 
