@@ -15,9 +15,11 @@
 
 #include "uv_fs_mock.h"
 
+#include <cerrno>
 #include <cstring>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <securec.h>
 #include <sys/prctl.h>
 
 #include "libn_mock.h"
@@ -608,5 +610,95 @@ HWTEST_F(PropNExporterMockTest, PropNExporterMockTest_ReadSync_006, TestSize.Lev
     EXPECT_EQ(res, val);
 
     GTEST_LOG_(INFO) << "PropNExporterMockTest-end PropNExporterMockTest_ReadSync_006";
+}
+
+/**
+ * @tc.name: PropNExporterMockTest_MkdirSync_001
+ * @tc.desc: Test function of PropNExporter::MkdirSync interface for FAILURE when uv_fs_mkdir fails with ENOENT.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ */
+HWTEST_F(PropNExporterMockTest, PropNExporterMockTest_MkdirSync_001, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "PropNExporterMockTest-begin PropNExporterMockTest_MkdirSync_001";
+    napi_env env = reinterpret_cast<napi_env>(0x1000);
+    napi_callback_info info = reinterpret_cast<napi_callback_info>(0x1122);
+
+    const char *testPath = "/data/test/MkdirMockTest";
+    tuple<bool, unique_ptr<char[]>, size_t> pathResult = { true,
+        [testPath]() -> unique_ptr<char[]> {
+            auto ptr = make_unique<char[]>(strlen(testPath) + 1);
+            auto ret = strncpy_s(ptr.get(), strlen(testPath) + 1, testPath, strlen(testPath));
+            EXPECT_EQ(ret, EOK);
+            return ptr;
+        }(),
+        strlen(testPath) };
+
+    auto libnMock = LibnMock::GetMock();
+    auto uvMock = UvFsMock::GetMock();
+    EXPECT_CALL(*libnMock, InitArgs(testing::_, testing::_)).WillOnce(testing::Return(true));
+    EXPECT_CALL(*libnMock, ToUTF8StringPath())
+        .WillOnce(testing::Return(testing::ByMove(std::move(pathResult))));
+    EXPECT_CALL(*libnMock, GetArgc()).WillOnce(testing::Return(NARG_CNT::ONE));
+    EXPECT_CALL(*uvMock, uv_fs_req_cleanup(testing::_));
+    EXPECT_CALL(*uvMock, uv_fs_mkdir(testing::_, testing::_, testing::_, testing::_, testing::_))
+        .WillOnce(testing::Return(-ENOENT));
+    EXPECT_CALL(*libnMock, ThrowErr(testing::_)).Times(1);
+
+    auto res = PropNExporter::MkdirSync(env, info);
+
+    testing::Mock::VerifyAndClearExpectations(uvMock.get());
+    testing::Mock::VerifyAndClearExpectations(libnMock.get());
+    libnMock->VerifyAndClearErr(13900002,
+        "No such file or directory. Mkdir failed, path is: /d**a/t**t/Mk**********t");
+    EXPECT_EQ(res, nullptr);
+
+    GTEST_LOG_(INFO) << "PropNExporterMockTest-end PropNExporterMockTest_MkdirSync_001";
+}
+
+/**
+ * @tc.name: PropNExporterMockTest_MkdirSync_002
+ * @tc.desc: Test function of PropNExporter::MkdirSync interface for FAILURE when uv_fs_mkdir fails with EACCES.
+ * @tc.size: MEDIUM
+ * @tc.type: FUNC
+ * @tc.level Level 1
+ */
+HWTEST_F(PropNExporterMockTest, PropNExporterMockTest_MkdirSync_002, TestSize.Level1)
+{
+    GTEST_LOG_(INFO) << "PropNExporterMockTest-begin PropNExporterMockTest_MkdirSync_002";
+    napi_env env = reinterpret_cast<napi_env>(0x1000);
+    napi_callback_info info = reinterpret_cast<napi_callback_info>(0x1122);
+
+    const char *testPath = "/data/test/MkdirMockTest";
+    tuple<bool, unique_ptr<char[]>, size_t> pathResult = { true,
+        [testPath]() -> unique_ptr<char[]> {
+            auto ptr = make_unique<char[]>(strlen(testPath) + 1);
+            auto ret = strncpy_s(ptr.get(), strlen(testPath) + 1, testPath, strlen(testPath));
+            EXPECT_EQ(ret, EOK);
+            return ptr;
+        }(),
+        strlen(testPath) };
+
+    auto libnMock = LibnMock::GetMock();
+    auto uvMock = UvFsMock::GetMock();
+    EXPECT_CALL(*libnMock, InitArgs(testing::_, testing::_)).WillOnce(testing::Return(true));
+    EXPECT_CALL(*libnMock, ToUTF8StringPath())
+        .WillOnce(testing::Return(testing::ByMove(std::move(pathResult))));
+    EXPECT_CALL(*libnMock, GetArgc()).WillOnce(testing::Return(NARG_CNT::ONE));
+    EXPECT_CALL(*uvMock, uv_fs_req_cleanup(testing::_));
+    EXPECT_CALL(*uvMock, uv_fs_mkdir(testing::_, testing::_, testing::_, testing::_, testing::_))
+        .WillOnce(testing::Return(-EACCES));
+    EXPECT_CALL(*libnMock, ThrowErr(testing::_)).Times(1);
+
+    auto res = PropNExporter::MkdirSync(env, info);
+
+    testing::Mock::VerifyAndClearExpectations(uvMock.get());
+    testing::Mock::VerifyAndClearExpectations(libnMock.get());
+    libnMock->VerifyAndClearErr(13900012,
+        "Permission denied. Mkdir failed, path is: /d**a/t**t/Mk**********t");
+    EXPECT_EQ(res, nullptr);
+
+    GTEST_LOG_(INFO) << "PropNExporterMockTest-end PropNExporterMockTest_MkdirSync_002";
 }
 } // namespace OHOS::FileManagement::ModuleFileIO::Test

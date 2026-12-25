@@ -248,7 +248,9 @@ HWTEST_F(CopyFileMockTest, CopyFileMockTest_Sync_005, testing::ext::TestSize.Lev
     EXPECT_CALL(*mock, ThrowErr(ENV)).Times(1);
 
     EXPECT_EQ(CopyFile::Sync(ENV, INFO), nullptr);
-    mock->VerifyAndClearErr(13900002, "No such file or directory");
+    mock->VerifyAndClearErr(13900002,
+        "No such file or directory. CopyFile failed. SrcPath is: /d**a/t**t/Co*************t/mi****g.t**, "
+        "DestPath is: /d**a/t**t/Co*************t/de********n.t**");
     EXPECT_FALSE(fs::exists(destination));
 }
 
