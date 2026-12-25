@@ -85,12 +85,33 @@ static void SendCopyProgress(ani_vm *vm, ani_ref listener, uint64_t progressSize
 
 void ProgressListenerAni::InvokeListener(uint64_t progressSize, uint64_t totalSize) const
 {
-    auto localVm = vm;
-    auto localListener = listener;
-    auto task = [localVm, localListener, progressSize, totalSize]() {
-        SendCopyProgress(localVm, localListener, progressSize, totalSize);
+    auto localHandle = handle_;
+    if (localHandle == nullptr) {
+        HILOGE("Cannot send copy progress because the listener handle is null.");
+        return;
+    }
+    ani_vm *localVm = localHandle->vm;
+    ani_ref localRef = localHandle->ref;
+    auto task = [localVm, localHandle, localRef, progressSize, totalSize]() {
+        SendCopyProgress(localVm, localRef, progressSize, totalSize);
     };
     AniHelper::SendEventToMainThread(task);
+}
+
+ProgressListenerAni::ListenerHandle::~ListenerHandle()
+{
+    if (ref == nullptr) {
+        return;
+    }
+    ani_env *env = AniHelper::GetThreadEnv(vm);
+    if (env == nullptr) {
+        HILOGE("~ListenerHandle env is nullptr");
+        return;
+    }
+    auto ret = env->GlobalReference_Delete(ref);
+    if (ret != ANI_OK) {
+        HILOGE("~ListenerHandle GlobalReference_Delete: %{public}d", static_cast<int32_t>(ret));
+    }
 }
 
 } // namespace OHOS::FileManagement::ModuleFileIO::ANI

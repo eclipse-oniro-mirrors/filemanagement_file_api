@@ -206,17 +206,77 @@ ConnectDfsCB *CheckAndGetParameters(ConnectDfsCB *connectDfsCB, napi_handle_scop
 
 void NAPIDfsListener::SetConnectDfsEnv(const napi_env &env)
 {
-    env_ = env;
+    if (env == nullptr) {
+        HILOGE("SetConnectDfsEnv rejected: env is null");
+        return;
+    }
+    std::lock_guard<std::mutex> lock(state_->mtx);
+    if (state_->env != nullptr) {
+        return;
+    }
+    state_->env = env;
+    auto *holder = new (std::nothrow) DfsListenerCleanupData{state_};
+    if (holder == nullptr || holder->state == nullptr) {
+        HILOGE("SetConnectDfsEnv failed to alloc cleanup holder");
+        state_->env = nullptr;
+        delete holder;
+        return;
+    }
+    napi_status status = napi_add_env_cleanup_hook(env, EnvTeardownHook, holder);
+    if (status != napi_ok) {
+        HILOGE("SetConnectDfsEnv napi_add_env_cleanup_hook failed: %{public}d", static_cast<int32_t>(status));
+        state_->env = nullptr;
+        delete holder;
+    }
+}
+
+void NAPIDfsListener::EnvTeardownHook(void *data)
+{
+    auto *holder = static_cast<DfsListenerCleanupData *>(data);
+    if (holder == nullptr) {
+        return;
+    }
+    auto &state = holder->state;
+    if (state) {
+        std::lock_guard<std::mutex> lock(state->mtx);
+        state->destroyed = true;
+        state->env = nullptr;
+        state->onStatusRef = nullptr;
+        state->promiseDeferred = nullptr;
+    }
+    delete holder;
 }
 
 void NAPIDfsListener::SetConnectDfsCBRef(const napi_ref &ref)
 {
-    onStatusRef_ = ref;
+    std::lock_guard<std::mutex> lock(state_->mtx);
+    state_->onStatusRef = ref;
 }
 
 void NAPIDfsListener::SetConnectDfsPromiseRef(const napi_deferred &promiseDeferred)
 {
-    promiseDeferred_ = promiseDeferred;
+    std::lock_guard<std::mutex> lock(state_->mtx);
+    state_->promiseDeferred = promiseDeferred;
+}
+
+NAPIDfsListener::~NAPIDfsListener()
+{
+    if (!state_) {
+        return;
+    }
+    napi_env env = nullptr;
+    napi_ref ref = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(state_->mtx);
+        state_->destroyed = true;
+        env = state_->env;
+        ref = state_->onStatusRef;
+        state_->onStatusRef = nullptr;
+        state_->promiseDeferred = nullptr;
+    }
+    if (env != nullptr && ref != nullptr) {
+        napi_delete_reference(env, ref);
+    }
 }
 
 napi_value WrapInt32(napi_env &env, int32_t num, const std::string &paramName)
@@ -275,9 +335,6 @@ void UvWorkAfterOnStaus(ConnectDfsCB *connectDfsCB)
             NARG_CNT::TWO, result, &callResult) != napi_ok) {
             HILOGE("napi call function failed");
         }
-        if (connectDfsCB->cbBase.cbInfo.callback != nullptr) {
-            napi_delete_reference(connectDfsCB->cbBase.cbInfo.env, connectDfsCB->cbBase.cbInfo.callback);
-        }
     } else {
         napi_value res[NARG_CNT::TWO] = { nullptr };
         napi_get_undefined(connectDfsCB->cbBase.cbInfo.env, &res[NARG_POS::SECOND]);
@@ -302,33 +359,68 @@ void UvWorkAfterOnStaus(ConnectDfsCB *connectDfsCB)
     HILOGI("UvWorkAfterOnStaus end");
 }
 
+void DispatchOnStatusTask(std::weak_ptr<NapiDfsListenerState> weakState, ConnectDfsCB *connectDfsCB)
+{
+    auto state = weakState.lock();
+    if (!state) {
+        HILOGW("OnStatus task dropped: listener state gone");
+        delete connectDfsCB;
+        return;
+    }
+    napi_ref cbRef = nullptr;
+    napi_deferred deferred = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(state->mtx);
+        if (state->destroyed) {
+            HILOGW("OnStatus task dropped: listener destroyed before dispatch");
+            delete connectDfsCB;
+            return;
+        }
+        cbRef = state->onStatusRef;
+        deferred = state->promiseDeferred;
+    }
+    if (cbRef != nullptr) {
+        connectDfsCB->cbBase.cbInfo.callback = cbRef;
+    } else {
+        connectDfsCB->cbBase.deferred = deferred;
+    }
+    UvWorkAfterOnStaus(connectDfsCB);
+}
+
 void NAPIDfsListener::OnStatus(const std::string &networkId, int32_t status, const std::string &path, int32_t type)
 {
-    HILOGI("NAPIDfsListener::OnStatus called");
-
+    if (!state_) {
+        HILOGE("NAPIDfsListener::OnStatus, state is null");
+        return;
+    }
+    napi_env env = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(state_->mtx);
+        if (state_->destroyed) {
+            HILOGW("NAPIDfsListener::OnStatus dropped: listener already destroyed");
+            return;
+        }
+        env = state_->env;
+    }
+    if (env == nullptr) {
+        HILOGE("NAPIDfsListener::OnStatus, env is null");
+        return;
+    }
     auto connectDfsCB = new (std::nothrow) ConnectDfsCB;
     if (connectDfsCB == nullptr) {
         HILOGE("NAPIDfsListener::OnStatus, connectDfsCb == nullptr");
         return;
     }
-    connectDfsCB->cbBase.cbInfo.env = env_;
-    if (onStatusRef_ != nullptr) {
-        connectDfsCB->cbBase.cbInfo.callback = onStatusRef_;
-    } else {
-        connectDfsCB->cbBase.deferred = promiseDeferred_;
-    }
+    connectDfsCB->cbBase.cbInfo.env = env;
     connectDfsCB->networkId = networkId;
     connectDfsCB->status = status;
-
-    auto task = [connectDfsCB] () {
-        UvWorkAfterOnStaus(connectDfsCB);
-    };
-    auto rev = napi_send_event(env_, task, napi_eprio_immediate, "fs.DfsListeners.onStatus");
+    std::weak_ptr<NapiDfsListenerState> weakState = state_;
+    auto task = [weakState, connectDfsCB]() { DispatchOnStatusTask(weakState, connectDfsCB); };
+    auto rev = napi_send_event(env, task, napi_eprio_immediate, "fs.DfsListeners.onStatus");
     if (rev != ERRNO_NOERR) {
         delete connectDfsCB;
         connectDfsCB = nullptr;
     }
-    HILOGI("NAPIDfsListener::OnStatus end");
 }
 
 } // namespace ModuleFileIO

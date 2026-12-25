@@ -17,6 +17,8 @@
 #define FILEMANAGEMENT_FILE_API_CONNECTDFS_H
 
 #include <chrono>
+#include <memory>
+#include <mutex>
 #include <set>
 #include <sys/inotify.h>
 #include <thread>
@@ -55,17 +57,30 @@ struct DfsConnectCB {
     napi_ref callback = nullptr;
 };
 
+struct NapiDfsListenerState {
+    std::mutex mtx;
+    bool destroyed = false;
+    napi_env env = nullptr;
+    napi_ref onStatusRef = nullptr;
+    napi_deferred promiseDeferred = nullptr;
+};
+
+struct DfsListenerCleanupData {
+    std::shared_ptr<NapiDfsListenerState> state;
+};
+
 class NAPIDfsListener : public FileDfsListenerStub {
 public:
+    NAPIDfsListener() : state_(std::make_shared<NapiDfsListenerState>()) {}
+    ~NAPIDfsListener() override;
     void OnStatus(const std::string &networkId, int32_t status, const std::string &path, int32_t type) override;
     void SetConnectDfsEnv(const napi_env &env);
     void SetConnectDfsCBRef(const napi_ref &ref);
     void SetConnectDfsPromiseRef(const napi_deferred &promiseDeferred);
 
 private:
-    napi_env env_ = nullptr;
-    napi_ref onStatusRef_ = nullptr;
-    napi_deferred promiseDeferred_ = nullptr;
+    static void EnvTeardownHook(void *data);
+    std::shared_ptr<NapiDfsListenerState> state_;
 };
 
 struct ConnectDfsCB {

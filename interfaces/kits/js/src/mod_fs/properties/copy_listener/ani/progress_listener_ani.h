@@ -16,6 +16,7 @@
 #ifndef INTERFACES_KITS_JS_SRC_MOD_FS_PROPERTIES_COPY_LISTENER_ANI_PROGRESS_LISTENER_H
 #define INTERFACES_KITS_JS_SRC_MOD_FS_PROPERTIES_COPY_LISTENER_ANI_PROGRESS_LISTENER_H
 
+#include <memory>
 #include <string>
 #include <ani.h>
 #include "i_progress_listener.h"
@@ -24,12 +25,20 @@ namespace OHOS::FileManagement::ModuleFileIO::ANI {
 
 class ProgressListenerAni final : public IProgressListener {
 public:
-    ProgressListenerAni(ani_vm *vm, const ani_ref &listener) : vm(vm), listener(listener) {}
+    ProgressListenerAni(ani_vm *vm, const ani_ref &listener)
+        : handle_(std::make_shared<ListenerHandle>(vm, listener)) {}
+    ~ProgressListenerAni() override = default;
     void InvokeListener(uint64_t progressSize, uint64_t totalSize) const override;
 
 private:
-    ani_vm *vm;
-    ani_ref listener;
+    struct ListenerHandle {
+        ani_vm *vm;
+        ani_ref ref;
+        ListenerHandle(ani_vm *vm, ani_ref ref) : vm(vm), ref(ref) {}
+        ~ListenerHandle();
+    };
+
+    std::shared_ptr<ListenerHandle> handle_;
 };
 
 } // namespace OHOS::FileManagement::ModuleFileIO::ANI
